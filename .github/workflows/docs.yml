@@ -44,8 +44,8 @@ jobs:
           base="https://github.com/dihedron/aldvs/releases/download/v${ALDVS_VERSION}"
           deb="aldvs_${ALDVS_VERSION}_linux_amd64.deb"
           cd "$RUNNER_TEMP"
-          curl -fsSLO "$base/$deb" -fsSLO "$base/checksums.txt" -fsSLO "$base/checksums.txt.asc"
-          curl -fsSL "https://raw.githubusercontent.com/dihedron/aldvs/v${ALDVS_VERSION}/packaging/signing-key.asc" -o signing-key.asc
+          curl --proto "=https" --tlsv1.2 -fsSLO "$base/$deb" -fsSLO "$base/checksums.txt" -fsSLO "$base/checksums.txt.asc"
+          curl --proto "=https" --tlsv1.2 -fsSL "https://raw.githubusercontent.com/dihedron/aldvs/v${ALDVS_VERSION}/packaging/signing-key.asc" -o signing-key.asc
           gpg --batch --import signing-key.asc
           gpg --batch --status-fd 1 --verify checksums.txt.asc checksums.txt | grep "^\[GNUPG:\] VALIDSIG ${ALDVS_KEY} " >/dev/null
           sha256sum --check --ignore-missing checksums.txt

@@ -116,27 +116,33 @@ func TestTablesSetColumnWidths(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lines := strings.Split(string(data), "\n")
-		inside := false
-		for i, line := range lines {
-			if strings.TrimSpace(line) != "|===" {
-				continue
-			}
-			if inside = !inside; !inside {
-				continue
-			}
-			m := cols.FindStringSubmatch(lines[max(i-1, 0)])
-			if m == nil {
-				t.Errorf("%s:%d: the table sets no cols: give its columns' proportions", file, i+1)
-				continue
-			}
-			widths := map[string]bool{}
-			for w := range strings.SplitSeq(m[1], ",") {
-				widths[strings.TrimSpace(w)] = true
-			}
-			if len(widths) == 1 {
-				t.Errorf("%s:%d: the table's columns all have the same width: set their proportions in cols", file, i+1)
-			}
+		checkTableCols(t, file, strings.Split(string(data), "\n"))
+	}
+}
+
+// checkTableCols reports the tables of a chapter's lines without cols, or
+// with all their columns equal.
+func checkTableCols(t *testing.T, file string, lines []string) {
+	t.Helper()
+	inside := false
+	for i, line := range lines {
+		if strings.TrimSpace(line) != "|===" {
+			continue
+		}
+		if inside = !inside; !inside {
+			continue
+		}
+		m := cols.FindStringSubmatch(lines[max(i-1, 0)])
+		if m == nil {
+			t.Errorf("%s:%d: the table sets no cols: give its columns' proportions", file, i+1)
+			continue
+		}
+		widths := map[string]bool{}
+		for w := range strings.SplitSeq(m[1], ",") {
+			widths[strings.TrimSpace(w)] = true
+		}
+		if len(widths) == 1 {
+			t.Errorf("%s:%d: the table's columns all have the same width: set their proportions in cols", file, i+1)
 		}
 	}
 }
