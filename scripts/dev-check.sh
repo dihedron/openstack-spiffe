@@ -105,10 +105,13 @@ else
 fi
 
 section "Documents (make docs)"
-if have docker || have podman; then
-	ok "a container engine ($(have docker && echo docker || echo podman)): the documents build in pinned pandoc and mermaid-cli images"
+aldvs_pinned="$(sed -n 's/^readonly ALDVS_VERSION="\(.*\)"$/\1/p' docs/build.sh)"
+if have aldvs && [[ "$(aldvs version)" == "aldvs v$aldvs_pinned "* ]]; then
+	ok "aldvs $aldvs_pinned"
+elif have aldvs; then
+	warn "aldvs $aldvs_pinned is needed, found: $(aldvs version): the release documents cannot be built locally (CI builds them)"
 else
-	warn "neither docker nor podman: the release documents cannot be built locally (CI builds them)"
+	warn "aldvs is missing: the release documents cannot be built locally (CI builds them)"
 fi
 
 section "Optional test dependencies"

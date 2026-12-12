@@ -1,0 +1,11 @@
+[colophon]
+== About this document
+
+*openstack-spiffe*: SPIFFE node attestation for OpenStack instances. +
+https://github.com/dihedron/openstack-spiffe
+
+This document describes version *{revnumber}*, built on {revdate}.
+
+Copyright (C) 2026 Andrea Funtò. The software is licensed under the GNU Affero General Public License, version 3.
+
+The Go gopher was designed by Renée French and is licensed under the Creative Commons Attribution 4.0 license.
