@@ -8,11 +8,10 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
+	"github.com/dihedron/openstack-spiffe/internal/command/bootstrap"
 	"github.com/dihedron/openstack-spiffe/internal/issuer/auditsink"
 	"github.com/dihedron/openstack-spiffe/internal/issuer/config"
 	"github.com/dihedron/openstack-spiffe/internal/issuer/hardening"
@@ -77,7 +76,7 @@ func (cmd *Start) Execute(args []string) error {
 		}
 	}
 	for _, kind := range []string{"CPU", "MEM"} {
-		if variable := profileVariable(kind); os.Getenv(variable) != "" {
+		if variable := bootstrap.EnvVar(os.Args[0], kind+"_PROFILE"); os.Getenv(variable) != "" {
 			slog.Warn("profiling is enabled: profiles may contain private key material; keep them private and delete them after use", "variable", variable)
 		}
 	}
@@ -98,11 +97,4 @@ func (cmd *Start) Execute(args []string) error {
 		return fmt.Errorf("refusing to start: %w", err)
 	}
 	return signer.Run(ctx)
-}
-
-// profileVariable is the environment variable enabling a kind of profiling
-// (CPU or MEM) for this binary, as its init reads it.
-func profileVariable(kind string) string {
-	name := strings.ReplaceAll(strings.ToUpper(filepath.Base(os.Args[0])), "-", "_")
-	return name + "_" + kind + "_PROFILE"
 }

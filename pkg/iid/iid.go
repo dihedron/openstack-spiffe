@@ -155,16 +155,17 @@ func ValidateInstanceID(id string) error {
 	return nil
 }
 
-// ValidateHostname checks a hostname: non-empty, at most 255 characters,
-// without control characters.
+// ValidateHostname checks a hostname: non-empty, at most 255 bytes, valid
+// UTF-8, without control (Cc) or format (Cf) characters.
 func ValidateHostname(hostname string) error {
 	switch {
 	case hostname == "":
 		return fmt.Errorf("%w: missing", ErrInvalidClaim)
 	case len(hostname) > maxHostnameLength:
 		return fmt.Errorf("%w: longer than %d characters", ErrInvalidClaim, maxHostnameLength)
-	case strings.ContainsFunc(hostname, unicode.IsControl):
-		return fmt.Errorf("%w: contains control characters", ErrInvalidClaim)
+	}
+	if err := checkCharacters(hostname); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidClaim, err)
 	}
 	return nil
 }

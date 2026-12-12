@@ -79,7 +79,7 @@ func serveWith(t *testing.T, store *fakeAgentStore, keys ...*signingKey) *harnes
 		ServiceClients:     []pluginsdk.ServiceClient{h.config},
 		HostServiceServers: hostServices,
 	})
-	t.Cleanup(h.plugin.close)
+	t.Cleanup(h.plugin.Close)
 	return h
 }
 
@@ -441,5 +441,28 @@ func TestConfigureErrors(t *testing.T) {
 			err := h.configure(t, tt.trustDomain, tt.hcl)
 			wantCode(t, err, codes.InvalidArgument, tt.want)
 		})
+	}
+}
+
+func TestPluginCloseIdempotentAndDrainsAudit(t *testing.T) {
+	// unconfigured plugin: Close is safe and idempotent
+	unconfigured := New()
+	unconfigured.Close()
+	unconfigured.Close()
+
+	// configured with syslog audit sink: Close drains queued records and is idempotent
+	_, es, _ := testKeys(t)
+	h := serve(t, es)
+	socket := listenSyslog(t)
+	h.mustConfigure(t, fmt.Sprintf("audit_syslog {\n  enabled = true\n  socket = %q\n}\n", socket.path))
+	if _, err := h.attest(t, sign(t, es, nil, validClaims())); err != nil {
+		t.Fatalf("attest: %v", err)
+	}
+	h.plugin.Close()
+	h.plugin.Close()
+
+	pri, record, ok := socket.receive(t, 2*time.Second)
+	if !ok || pri != "<86>" || record["audit"] != "agent_attested" {
+		t.Fatalf("drained datagram = %s %v (%v), want <86> agent_attested", pri, record, ok)
 	}
 }

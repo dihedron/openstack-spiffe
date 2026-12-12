@@ -261,6 +261,7 @@ func TestVerifyRejects(t *testing.T) {
 		}, ErrInvalidToken},
 		{"bad project_id", func() string { return sign(t, es, nil, with(valid, map[string]any{"project_id": "../other"})) }, ErrInvalidToken},
 		{"bad hostname", func() string { return sign(t, es, nil, with(valid, map[string]any{"hostname": "vm\x00"})) }, ErrInvalidToken},
+		{"hostname with a format character", func() string { return sign(t, es, nil, with(valid, map[string]any{"hostname": "vm\u202e01"})) }, ErrInvalidToken},
 		{"non-string tag", func() string { return sign(t, es, nil, with(valid, map[string]any{"tags": map[string]any{"n": 1}})) }, ErrInvalidToken},
 		{"tag key with ':'", func() string {
 			return sign(t, es, nil, with(valid, map[string]any{"tags": map[string]any{"a:b": "c"}}))

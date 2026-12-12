@@ -407,9 +407,10 @@ func (p *Plugin) getSettings() (*settings, error) {
 	return p.settings, nil
 }
 
-// close stops the key source's background polling, and drains and closes
-// the syslog audit sink.
-func (p *Plugin) close() {
+// Close stops the key source's background polling, and drains and closes
+// the syslog audit sink (R-2). It is safe to call on an unconfigured plugin
+// and idempotent.
+func (p *Plugin) Close() {
 	p.mu.Lock()
 	if p.settings != nil {
 		p.settings.keys.close()

@@ -39,7 +39,7 @@ The request body is untrusted input, even from Nova, since it carries tenant dat
 
 * its size is capped (256 KiB by default) before it is read;
 * it must be well-formed JSON, without duplicate members, so that a second `instance-id` cannot be smuggled in;
-* the instance ID must be a canonical lowercase UUID, the project ID at most 64 characters from `+[A-Za-z0-9_-]+`, and the host name at most 255 characters without control characters;
+* the instance ID must be a canonical lowercase UUID, the project ID at most 64 characters from `+[A-Za-z0-9_-]+`, and the host name at most 255 bytes of valid UTF-8 without control or format characters;
 * the user data is never decoded, never copied into a token, and never logged. When a rejected request is logged, its metadata values are redacted too (tenants keep secrets there), and a body that cannot be parsed is logged only by its size and hash.
 
 === Rate limits

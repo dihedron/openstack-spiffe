@@ -43,6 +43,7 @@ type keySource struct {
 	lastRefetch time.Time
 	refetched   bool
 
+	ctx    context.Context
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -58,7 +59,7 @@ func newKeySource(cfg keySourceConfig) (*keySource, error) {
 		return nil, fmt.Errorf("creating JWK Set client: %w", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	k := &keySource{agg: agg, minRefetch: cfg.minRefetch, now: cfg.now, cancel: cancel, done: make(chan struct{})}
+	k := &keySource{agg: agg, minRefetch: cfg.minRefetch, now: cfg.now, ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	if cfg.skipBackground {
 		close(k.done)
 	} else {
@@ -95,14 +96,23 @@ func (k *keySource) keys(ctx context.Context) (map[string]keystore.PublicKey, er
 // the minimum interval ago, and reports whether it did. Concurrent callers
 // are merged: one fetches, the others wait for it and return false, so a
 // flood of tokens with made-up kids cannot turn into a flood of fetches.
+// The fetch runs under the key source's lifecycle context rather than the
+// caller's, so a single caller disconnecting mid-fetch cannot abort it and
+// poison the cooldown for other agents (D-6).
 func (k *keySource) refetch(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return false
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if ctx.Err() != nil || k.ctx.Err() != nil {
+		return false
+	}
 	now := k.now()
 	if k.refetched && now.Sub(k.lastRefetch) < k.minRefetch {
 		return false
 	}
 	k.lastRefetch, k.refetched = now, true
-	k.agg.Refresh(ctx)
+	k.agg.Refresh(k.ctx)
 	return true
 }

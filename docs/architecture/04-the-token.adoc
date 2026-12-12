@@ -41,7 +41,7 @@ The key ID tells which replica signed the token, and when the key was created. I
 
 * *Lifetime*: 5 minutes at most. The issuer refuses a longer configuration, and the server plugin rejects a longer token. With the clock tolerance applied at both ends, a token is accepted for 6 minutes by default, and 7 at most.
 * *Size*: tags at most 1024 bytes, custom claims at most 2048 bytes, optional claim values at most 255 bytes each, and the whole token at most 16 KiB. A real token is about 6 KiB at most. The issuer refuses to issue a larger token, and the plugins refuse to handle one.
-* *Characters*: tag keys and values, and optional claim values, must be valid UTF-8 without control or format characters (such as bidirectional overrides), which could make selectors that look identical differ, or forge log lines. The issuer drops such tags. An optional claim failing the rule makes the issuer refuse the request, since it signals a control-plane anomaly. The server plugin rejects a token carrying either.
+* *Characters*: host names, tag keys and values, and optional claim values must be valid UTF-8 without control or format characters (such as bidirectional overrides), which could make selectors that look identical differ, or forge log lines. The issuer drops such tags and refuses requests with invalid host names or optional claims. The server plugin rejects a token carrying any of them.
 * *Tag keys* never contain `:`, so that a selector `+openstack_iid:tag:<key>:<value>+` always splits unambiguously.
 * *Instance IDs* are canonical lowercase UUIDs, and project IDs at most 64 characters from `+[A-Za-z0-9_-]+`, so that one instance never has two forms, and both make safe SPIFFE ID path segments.
 
