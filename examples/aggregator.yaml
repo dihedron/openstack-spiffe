@@ -2,17 +2,22 @@
 # Values shown are the defaults unless marked otherwise.
 
 listen_addr: "0.0.0.0:8444"
-tls_cert_path: "/etc/openstack-spire-issuer/aggregator-tls.crt" # required; the certificate SPIRE Server pins
-tls_key_path: "/etc/openstack-spire-issuer/aggregator-tls.key" # required, mode 0600, owned by openstack-spire-issuer
-tls_min_version: "1.3"                                   # or "1.2": server and replica connections
+# required; the certificate SPIRE Server pins
+tls_cert_path: "/etc/openstack-spire-issuer/aggregator-tls.crt"
+# required, mode 0600, owned by openstack-spire-issuer
+tls_key_path: "/etc/openstack-spire-issuer/aggregator-tls.key"
+# or "1.2": server and replica connections
+tls_min_version: "1.3"
 
 # Optional: with peers configured (see signer.yaml), the signer replicas serve
 # the merged set themselves and no aggregator is needed.
 
-replicas:                                                # required, https only: each signer replica's own keys
+# required, https only: each signer replica's own keys
+replicas:
   - "https://signer-a.internal:8443/jwks/local.json"
   - "https://signer-b.internal:8443/jwks/local.json"
-replica_ca_cert_path: "/etc/ssl/signer-ca.pem"           # CA bundle for the replicas; without it, every public CA is trusted
+# CA bundle for the replicas; without it, every public CA is trusted
+replica_ca_cert_path: "/etc/ssl/signer-ca.pem"
 
 poll_interval: "30s"
 fetch_timeout: "5s"                                      # < poll_interval
@@ -20,7 +25,8 @@ stale_key_retention: "5m"                                # at least 5m
 cache_max_age: "30s"                                     # whole seconds
 rate_limit_per_source: "50/1s"                           # every endpoint (D-5)
 
-# client_address:                                        # only behind a proxy/LB that hides client addresses
+# only behind a proxy/LB that hides client addresses
+# client_address:
 #   trusted_proxies: ["10.0.10.0/24"]
 #   header: "X-Forwarded-For"
 
@@ -29,4 +35,5 @@ metrics:
   enabled: false                                        # default
   exporter: "prometheus"                                # or "otlp"
   prometheus:
-    listen_addr: "127.0.0.1:9465"                       # beside a signer on the same host, another port
+    # beside a signer on the same host, another port
+    listen_addr: "127.0.0.1:9465"

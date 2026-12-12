@@ -34,7 +34,7 @@ release: signing-check lint ## build a release version (requires a valid tag and
 	@$(MAKE) --no-print-directory go-release
 
 .PHONY: docs
-docs: ## build the release documents (PDF) into build/docs/ (needs docker or podman)
+docs: ## build the release documents (PDF) into build/docs/ (needs aldvs)
 	@docs/build.sh
 
 # signing-check: the packaging key (T-7) signs the checksums file through gpg

@@ -1,6 +1,6 @@
 // Package docs holds the tests that keep the release documents complete
 // (see .specs/openstack-spire-docs.md): the documents themselves are
-// Markdown, built to PDF by build.sh.
+// AsciiDoc, built to PDF with aldvs by build.sh.
 package docs
 
 import (
@@ -24,9 +24,9 @@ import (
 )
 
 // configurationReference is the Setup Guide's configuration reference.
-const configurationReference = "setup-guide/12-configuration-reference.md"
+const configurationReference = "setup-guide/12-configuration-reference.adoc"
 
-// sections splits a Markdown document by its level-2 headings.
+// sections splits a chapter by its section titles (level 2, "=== ").
 func sections(t *testing.T, path string) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Clean(path))
@@ -36,7 +36,7 @@ func sections(t *testing.T, path string) map[string]string {
 	out := map[string]string{}
 	heading := ""
 	for _, line := range strings.Split(string(data), "\n") {
-		if title, ok := strings.CutPrefix(line, "## "); ok {
+		if title, ok := strings.CutPrefix(line, "=== "); ok {
 			heading = strings.TrimSpace(title)
 			continue
 		}
@@ -85,7 +85,7 @@ func TestConfigurationReferenceIsComplete(t *testing.T) {
 	} {
 		text, ok := doc[component.section]
 		if !ok {
-			t.Errorf("%s: no \"## %s\" section", configurationReference, component.section)
+			t.Errorf("%s: no \"=== %s\" section", configurationReference, component.section)
 			continue
 		}
 		if len(component.keys) == 0 {
@@ -99,16 +99,15 @@ func TestConfigurationReferenceIsComplete(t *testing.T) {
 	}
 }
 
-// separator matches a pipe table's header separator line.
-var separator = regexp.MustCompile(`^\|(\s*:?-+:?\s*\|)+\s*$`)
+// cols matches the cols attribute of a table's attribute line.
+var cols = regexp.MustCompile(`cols="([^"]*)"`)
 
-// TestTablesSetColumnWidths fails on a pipe table whose separator line
-// leaves the column widths to pandoc ("| --- | --- |"). With a cell wider
-// than the line, pandoc then gives every column the same width, and code,
-// which LaTeX cannot wrap, overflows into the next column. The dashes'
-// relative lengths set the columns' relative widths.
+// TestTablesSetColumnWidths fails on a table that leaves its column widths
+// to the renderer: without cols, every column gets the same width, and code,
+// which cannot be broken, crowds the narrow ones. The proportions in cols
+// set the columns' relative widths.
 func TestTablesSetColumnWidths(t *testing.T) {
-	files, err := filepath.Glob("*/[0-9][0-9]-*.md")
+	files, err := filepath.Glob("*/[0-9][0-9]-*.adoc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,23 +116,33 @@ func TestTablesSetColumnWidths(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for i, line := range strings.Split(string(data), "\n") {
-			if !separator.MatchString(strings.TrimSpace(line)) {
+		lines := strings.Split(string(data), "\n")
+		inside := false
+		for i, line := range lines {
+			if strings.TrimSpace(line) != "|===" {
 				continue
 			}
-			lengths := map[int]bool{}
-			for _, cell := range strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|") {
-				lengths[len(strings.Trim(strings.TrimSpace(cell), ":"))] = true
+			if inside = !inside; !inside {
+				continue
 			}
-			if len(lengths) == 1 {
-				t.Errorf("%s:%d: the table's columns all have the same width: set their proportions with the dashes' lengths", file, i+1)
+			m := cols.FindStringSubmatch(lines[max(i-1, 0)])
+			if m == nil {
+				t.Errorf("%s:%d: the table sets no cols: give its columns' proportions", file, i+1)
+				continue
+			}
+			widths := map[string]bool{}
+			for w := range strings.SplitSeq(m[1], ",") {
+				widths[strings.TrimSpace(w)] = true
+			}
+			if len(widths) == 1 {
+				t.Errorf("%s:%d: the table's columns all have the same width: set their proportions in cols", file, i+1)
 			}
 		}
 	}
 }
 
 // errorReference is the Operator's Guide's error reference.
-const errorReference = "operators-guide/05-error-reference.md"
+const errorReference = "operators-guide/05-error-reference.adoc"
 
 // errorTexts returns the fixed text of every error the Go files of dir (not
 // their tests) create with errors.New, fmt.Errorf, status.Error or

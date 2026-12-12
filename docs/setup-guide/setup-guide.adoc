@@ -1,0 +1,35 @@
+= Setup Guide: Installing and configuring the issuer and the SPIRE plugins
+openstack-spiffe
+:doctype: book
+:lang: en
+:toc:
+:toclevels: 1
+:numbered:
+:title-logo-image: image:../common/artwork/logo.png[width=60mm]
+:aldvs-min-version: 0.13.2
+
+include::../common/colophon.adoc[]
+
+include::01-introduction.adoc[]
+
+include::02-prerequisites.adoc[]
+
+include::03-getting-and-verifying-a-release.adoc[]
+
+include::04-openstack-preparation.adoc[]
+
+include::05-installing-the-issuer.adoc[]
+
+include::06-the-jwks-aggregator.adoc[]
+
+include::07-installing-the-server-plugin.adoc[]
+
+include::08-installing-the-agent-plugin.adoc[]
+
+include::09-metrics.adoc[]
+
+include::10-end-to-end-check.adoc[]
+
+include::11-upgrades-and-removal.adoc[]
+
+include::12-configuration-reference.adoc[]

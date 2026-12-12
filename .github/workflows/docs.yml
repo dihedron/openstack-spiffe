@@ -33,6 +33,24 @@ jobs:
         with:
           fetch-depth: 0 # git describe stamps the version
 
+      - name: Install aldvs
+        # the version docs/build.sh pins; the package is checked against the
+        # signed checksums of its release, signed by aldvs's packaging key
+        env:
+          ALDVS_VERSION: "0.13.2"
+          ALDVS_KEY: "BBAC4AC5B28EA4B0F1391AD397227DE8C30DCB36" # the public fingerprint of aldvs's packaging key  gitleaks:allow
+        run: |
+          set -euo pipefail
+          base="https://github.com/dihedron/aldvs/releases/download/v${ALDVS_VERSION}"
+          deb="aldvs_${ALDVS_VERSION}_linux_amd64.deb"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$deb" -fsSLO "$base/checksums.txt" -fsSLO "$base/checksums.txt.asc"
+          curl -fsSL "https://raw.githubusercontent.com/dihedron/aldvs/v${ALDVS_VERSION}/packaging/signing-key.asc" -o signing-key.asc
+          gpg --batch --import signing-key.asc
+          gpg --batch --status-fd 1 --verify checksums.txt.asc checksums.txt | grep "^\[GNUPG:\] VALIDSIG ${ALDVS_KEY} " >/dev/null
+          sha256sum --check --ignore-missing checksums.txt
+          sudo apt-get install -y "./$deb"
+
       - name: Build the documents
         run: docs/build.sh
 

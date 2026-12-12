@@ -1,0 +1,25 @@
+= Operator's Guide: Running, monitoring and troubleshooting the solution
+openstack-spiffe
+:doctype: book
+:lang: en
+:toc:
+:toclevels: 1
+:numbered:
+:title-logo-image: image:../common/artwork/logo.png[width=60mm]
+:aldvs-min-version: 0.13.2
+
+include::../common/colophon.adoc[]
+
+include::01-operating-model.adoc[]
+
+include::02-monitoring.adoc[]
+
+include::03-routine-procedures.adoc[]
+
+include::04-incident-procedures.adoc[]
+
+include::05-error-reference.adoc[]
+
+include::06-troubleshooting.adoc[]
+
+include::07-appendix.adoc[]

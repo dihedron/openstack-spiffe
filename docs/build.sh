@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Builds the release documents (see .specs/openstack-spire-docs.md) into
-# build/docs/ (not dist/, which goreleaser cleans), with pinned container images: Mermaid diagrams to PDF with
-# mermaid-cli, then each document to PDF with pandoc, LaTeX and Eisvogel.
+# build/docs/ (not dist/, which goreleaser cleans): each document's AsciiDoc
+# master, docs/NAME/NAME.adoc, to PDF with aldvs, Mermaid diagrams included,
+# in aldvs's default theme.
 #
 #   docs/build.sh                  # every document
 #   docs/build.sh setup-guide      # one document
 #
-# DOCS_VERSION sets the version printed in the documents (default: git
-# describe); DOCS_ENGINE the container engine (default: docker, else podman).
+# aldvs must be on the PATH at ALDVS_VERSION (install its signed package:
+# see DEVELOPMENT.md). DOCS_VERSION sets the version printed in the
+# documents (default: git describe).
 set -euo pipefail
 
-readonly PANDOC_IMAGE="docker.io/pandoc/extra:3.11.0.0-debian@sha256:fa8ccae75418449568f10f1842706aee1885ab24fba54f5aec08516260fc0166"
-readonly MERMAID_IMAGE="ghcr.io/mermaid-js/mermaid-cli/mermaid-cli:12.0.0@sha256:fa995339034aae7e5cd4f61482248b7f5c51be355b1a6f6eda11a2bbf8401f5f"
+readonly ALDVS_VERSION="0.13.2"
 readonly DOCUMENTS=(setup-guide architecture operators-guide)
 
 declare -A FILE_NAMES=(
@@ -28,10 +29,10 @@ die() {
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo"
 
-engine="${DOCS_ENGINE:-}"
-if [[ -z "$engine" ]]; then
-	if command -v docker >/dev/null; then engine=docker; elif command -v podman >/dev/null; then engine=podman; else die "neither docker nor podman is installed"; fi
-fi
+command -v aldvs >/dev/null || die "aldvs is not installed (version $ALDVS_VERSION is needed)"
+found="$(aldvs version)"
+[[ "$found" == "aldvs v$ALDVS_VERSION "* ]] || die "aldvs $ALDVS_VERSION is needed, found: $found"
+
 version="${DOCS_VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
 version="${version#v}"
 date="$(date -u +%Y-%m-%d)"
@@ -42,41 +43,20 @@ for d in "${documents[@]}"; do
 	[[ -n "${FILE_NAMES[$d]:-}" ]] || die "unknown document $d (one of: ${DOCUMENTS[*]})"
 done
 
-out=build/docs work=build/docs/work
+out=build/docs
 rm -rf "$out"
-mkdir -p "$work/diagrams"
-
-# run IMAGE ARGS...: runs a container as the current user, with the
-# repository mounted as its working directory
-run() {
-	local image="$1"
-	shift
-	# HOME: fontconfig and LaTeX need a writable cache for this user
-	"$engine" run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --env LANG=C.UTF-8 --volume "$repo:/data" --workdir /data "$image" "$@"
-}
-
-# diagrams: each docs/common/diagrams/NAME.md holds one mermaid block
-for source in docs/common/diagrams/*.md; do
-	name="$(basename "$source" .md)"
-	awk '/^```mermaid$/ { inside = 1; next } /^```$/ && inside { exit } inside' "$source" >"$work/diagrams/$name.mmd"
-	[[ -s "$work/diagrams/$name.mmd" ]] || die "$source has no mermaid block"
-	echo "docs: diagram $name"
-	run "$MERMAID_IMAGE" --quiet --configFile /data/docs/common/mermaid.json \
-		--input "/data/$work/diagrams/$name.mmd" --output "/data/$work/diagrams/$name.pdf" >/dev/null
-done
-
-# the front matter, with the version and date
-sed -e "s/\\\$version\\\$/$version/g" -e "s/\\\$date\\\$/$date/g" docs/common/front-matter.md >"$work/front-matter.md"
+mkdir -p "$out"
 
 for d in "${documents[@]}"; do
 	pdf="$out/openstack-spiffe-${FILE_NAMES[$d]}-$version.pdf"
 	echo "docs: $pdf"
-	# shellcheck disable=SC2046 # the chapters, in file order
-	run "$PANDOC_IMAGE" \
-		--defaults docs/common/defaults.yaml \
-		--metadata-file "docs/$d/metadata.yaml" \
-		--metadata date="Version $version · $date" \
-		--variable header-right="Version $version" \
-		--output "$pdf" \
-		"$work/front-matter.md" $(ls docs/"$d"/[0-9][0-9]-*.md)
+	# --allow-parents 2: the chapters include the samples in examples/ and the
+	# diagrams in docs/common/
+	# a warning (an overfull line, a missing picture) fails the build
+	report="$(aldvs document compile --progress=never --format pdf --allow-parents 2 \
+		--attribute revnumber="$version" --attribute revdate="$date" \
+		--output "$pdf" "docs/$d/$d.adoc" 2>&1)" || die "$d: $report"
+	if grep -E ': (warning|error):' <<<"$report" >&2; then
+		die "$d: aldvs reported the warnings above"
+	fi
 done

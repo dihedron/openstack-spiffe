@@ -1,0 +1,33 @@
+= Architecture and Design: How OpenStack instances prove their identity to SPIRE, and why it is safe
+openstack-spiffe
+:doctype: book
+:lang: en
+:toc:
+:toclevels: 1
+:numbered:
+:title-logo-image: image:../common/artwork/logo.png[width=60mm]
+:aldvs-min-version: 0.13.2
+
+include::../common/colophon.adoc[]
+
+include::01-context-and-goals.adoc[]
+
+include::02-components-and-data-flows.adoc[]
+
+include::03-the-attestation-sequence.adoc[]
+
+include::04-the-token.adoc[]
+
+include::05-caller-authentication-and-instance-verification.adoc[]
+
+include::06-signing-keys.adoc[]
+
+include::07-distributing-the-verification-keys.adoc[]
+
+include::08-verification-in-spire-server.adoc[]
+
+include::09-observability.adoc[]
+
+include::10-threat-model.adoc[]
+
+include::11-design-decisions.adoc[]

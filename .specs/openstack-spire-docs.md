@@ -4,7 +4,7 @@ Oct 5, 2026 · @Andrea Funtò · **Approved Oct 5, 2026; implemented** (D1 to D4
 
 ## Overview
 
-The solution has a README for its developers and evaluators, a development guide, and specs that hold the authoritative design. People who deploy and run it have nothing written for them: they must piece together the README, the samples and the specs. This spec adds three documents, written for them, built as PDFs with pandoc and published with every release next to the deb and rpm packages:
+The solution has a README for its developers and evaluators, a development guide, and specs that hold the authoritative design. People who deploy and run it have nothing written for them: they must piece together the README, the samples and the specs. This spec adds three documents, written for them, built as PDFs with aldvs and published with every release next to the deb and rpm packages:
 
 | Document | For | Answers |
 | --- | --- | --- |
@@ -18,25 +18,25 @@ The solution has a README for its developers and evaluators, a development guide
 
 ## Toolchain
 
-- **pandoc with LaTeX and the Eisvogel template** (decided Oct 5), run from the official `pandoc/extra` container image, pinned by version and digest: it carries pandoc, a LaTeX distribution and Eisvogel, so neither developers nor CI install LaTeX. The look: a title page with the document's title, version and date; a table of contents; numbered sections; running headers and footers; code listings with line wrapping.
-- **Sources** in Markdown (pandoc's dialect), one directory per document, one file per chapter, numbered so that their order is the file order:
+- **AsciiDoc, set by aldvs** (decided Dec 12, replacing pandoc, LaTeX and Eisvogel of Oct 5): [aldvs](https://github.com/dihedron/aldvs) turns AsciiDoc into PDF on its own, Mermaid diagrams included, with no container, LaTeX or browser. It is pinned by version in `docs/build.sh`, which refuses another version; developers and CI install its signed `.deb` (CI checks the release's signed checksums against aldvs's packaging key fingerprint). The look is aldvs's **default theme** until a project theme is designed (open items): a title page with the logo, the document's title, version and date; a colophon; a table of contents; numbered chapters; running heads and feet; code listings with highlighting.
+- **Sources** in AsciiDoc, one directory per document with a master file that includes one file per chapter, numbered so that their order is the file order:
 
   ```text
   docs/
-    setup-guide/          00-metadata.yaml, 01-introduction.md, 02-prerequisites.md, ...
-    architecture/         ...
-    operators-guide/      ...
-    common/               defaults.yaml (shared pandoc options), filters/, figures/
+    setup-guide/          setup-guide.adoc (the master: title, attributes, includes), 01-introduction.adoc, ...
+    architecture/         architecture.adoc, ...
+    operators-guide/      operators-guide.adoc, ...
+    common/               colophon.adoc, diagrams/*.mmd, artwork/
   ```
 
-- **Samples are included, not copied**: a small Lua filter (`docs/common/filters/include.lua`) replaces a code block marked `{include="examples/signer.yaml"}` with the file's content at build time, so configuration examples in the documents are always the tested samples (`examples/` is checked by the unit tests).
-- **Diagrams as code, in Mermaid** (decided Oct 5): every figure (data flows, trust boundaries, the attestation sequence, the key lifecycle, the deployment topologies) is a Markdown file under `docs/common/diagrams/` holding one `mermaid` block, extracted and rendered to PDF by the official `mermaid-cli` container image, pinned by version and digest, before pandoc runs, and included as an image. Mermaid rather than PlantUML: GitHub renders Mermaid in Markdown, so a reviewer sees a diagram's source and its picture in the pull request without building the PDFs; it has every kind of diagram needed (flowcharts, sequence and state diagrams). GitHub renders each diagram's file, so there is no separate gallery to keep in sync.
+- **Samples are included, not copied**: a listing holds `include::../../examples/signer.yaml[]`, so configuration examples in the documents are always the tested samples (`examples/` is checked by the unit tests). The build lets includes climb two directories (`--allow-parents 2`) for this and for the diagrams.
+- **Diagrams as code, in Mermaid** (decided Oct 5): every figure (data flows, trust boundaries, the attestation sequence, the key lifecycle, the deployment topologies) is a Mermaid file, `docs/common/diagrams/NAME.mmd`, whose leading `%%` comments say what it shows. A chapter includes it in a `[mermaid,width=N%]` listing under the figure's title, and aldvs draws it as vectors. Mermaid rather than PlantUML: it has every kind of diagram needed (flowcharts, sequence and state diagrams), and the same file serves every document that shows the figure.
 - **Artwork** (decided Oct 5): the project logo (`docs/common/artwork/logo.png`, committed at 1024 × 1024 pixels from the 2048-pixel original) appears on every title page. Every document's copyright page credits the Go gopher, which the logo draws on: "The Go gopher was designed by Renée French and is licensed under the Creative Commons Attribution 4.0 license". The logo also evokes OpenStack's emblem, a trademark of the OpenInfra Foundation, whose trademark policy governs its use in other projects' marks: clearing that is the project owner's decision, outside this spec.
 - **Version stamping**: every PDF carries the version it documents (the release tag, or `git describe` for a development build) and the build date, on its title page and in its footer.
 
 ## Build and publication
 
-- **`make docs`** (`docs/build.sh`) builds the three PDFs into `build/docs/` with the pinned containers (Docker or Podman); `DOCS_VERSION` overrides the version. Not `dist/`: goreleaser cleans it before a release. File names: `openstack-spiffe-setup-guide-<version>.pdf`, `openstack-spiffe-architecture-and-design-<version>.pdf`, `openstack-spiffe-operators-guide-<version>.pdf`.
+- **`make docs`** (`docs/build.sh`) builds the three PDFs into `build/docs/` with the pinned aldvs; `DOCS_VERSION` overrides the version. Not `dist/`: goreleaser cleans it before a release. File names: `openstack-spiffe-setup-guide-<version>.pdf`, `openstack-spiffe-architecture-and-design-<version>.pdf`, `openstack-spiffe-operators-guide-<version>.pdf`.
 - **Continuous build** (`.github/workflows/docs.yml`): on every push and pull request that touches `docs/`, `examples/` or the workflow itself, it builds the PDFs and attaches them to the run as artifacts, so a document that does not build is caught before a release, and reviewers can read the result.
 - **Releases**: the release workflow builds the documents with the release version before goreleaser runs. goreleaser attaches them to the GitHub release (`release.extra_files`) and lists them in the checksums file (`checksum.extra_files`), so the signed checksums cover them like every archive and package (T-7). `make release` builds them first, stamped with the release tag; `make snapshot` includes them when they have been built, and is still valid without them.
 - The packages do not install the PDFs: they stay release assets, so the packages do not grow by several MB per architecture.
@@ -100,9 +100,9 @@ Every chapter below is required; the outlines fix the scope, not the wording. Th
 
 ## Testing
 
-- The continuous build produces the three PDFs without warnings (pandoc and LaTeX warnings fail the build: missing references, unknown includes, overfull boxes beyond a tolerance).
+- The continuous build produces the three PDFs without warnings: `docs/build.sh` fails on any warning of aldvs (an unknown include, a missing picture, an overfull line, each with its place in the sources). aldvs 0.13.2 is the first version that sets these documents without one (its B-46 to B-49, found here).
 - The error reference test above.
-- Every table sets its columns' proportions (the dashes' relative lengths under its header): with pandoc's equal default widths, code in a cell, which LaTeX cannot wrap, overflows into the next column. A test fails on a table that leaves them all equal (found in review, Oct 5).
+- Every table sets its columns' proportions (`cols`): with equal default widths, code in a cell crowds the narrow columns. A test fails on a table without `cols`, or with all its columns equal (found in review, Oct 5).
 - A release dry run (`goreleaser release --snapshot` with the documents present) shows the PDFs among the release's extra files and in the checksums file.
 - The documents are read: each chunk below ends with the user's review of the PDFs.
 
@@ -119,6 +119,9 @@ Every chapter below is required; the outlines fix the scope, not the wording. Th
 
 - **Table formatting** (raised in review, Oct 5): the tables of the documents are misformatted and must be revised, Architecture and Design's first (the threat register, the components and boundaries tables) and the Operator's Guide's once written. Deferred by the project owner, to be taken up after D4. The likely general fix: let LaTeX break inline code at `_`, `.` and `/` within table cells (a Lua filter), since identifiers wider than their column are what overflows; then revisit each table's proportions, and consider landscape pages for the widest (the Operator's Guide's `/attest` responses).
 
+- **A project theme** (Dec 12): the documents use aldvs's default theme until one is designed, with the impeccable design skill; it will be an aldvs theme pack, extending the default one, kept in `docs/common/theme/`.
+- **Table formatting**, above: aldvs breaks a long identifier where it would overflow, which takes care of most of it; the proportions of each table and landscape pages for the widest are still to review with the PDFs.
+
 ## Decisions (Oct 5)
 
 1. **pandoc with LaTeX and Eisvogel**, from the `pandoc/extra` container image.
@@ -126,3 +129,8 @@ Every chapter below is required; the outlines fix the scope, not the wording. Th
 3. **Diagrams as code, in Mermaid**, rendered in the build (see the toolchain).
 4. **The configuration reference is written from the specs**, with rationale, dependencies, choices, caveats and security considerations for every key, and checked for completeness by a test.
 5. **The project logo** on the title pages, with the Go gopher credited.
+
+## Decisions (Dec 12)
+
+1. **AsciiDoc set by aldvs** replaces pandoc, LaTeX and Eisvogel (decision 1 of Oct 5), from the next release; the Markdown sources are converted, not kept.
+2. **aldvs's default theme** until a project theme is designed.
