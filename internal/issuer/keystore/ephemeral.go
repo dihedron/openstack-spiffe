@@ -384,13 +384,8 @@ func (e *Ephemeral) addKey(ctx context.Context) error {
 
 	e.mu.Lock()
 	now := e.now()
-	id, err := e.newKeyID(now)
-	if err != nil {
-		e.mu.Unlock()
-		return err
-	}
 	key := &ephemeralKey{
-		id:          id,
+		id:          e.newKeyID(now),
 		algorithm:   e.algorithm,
 		signer:      signer,
 		thumbprint:  thumbprint,
@@ -435,21 +430,19 @@ func (e *Ephemeral) logLifecycle(ctx context.Context, r lifecycleRecord, extra .
 
 // newKeyID returns the kid for a key generated at t; callers must hold the
 // write lock (or own e exclusively).
-func (e *Ephemeral) newKeyID(t time.Time) (string, error) {
+func (e *Ephemeral) newKeyID(t time.Time) string {
 	date := t.UTC().Format(time.DateOnly)
 	prefix := fmt.Sprintf("%s-%s-key-", date, e.replicaID)
 	for {
 		var b [8]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			return "", fmt.Errorf("generating key ID: %w", err)
-		}
+		_, _ = rand.Read(b[:]) // never fails: it crashes the program instead (Go 1.24+)
 		n := binary.BigEndian.Uint64(b[:])
 		if n == 0 {
 			continue
 		}
 		id := fmt.Sprintf("%s%d", prefix, n)
 		if !slices.ContainsFunc(e.keys, func(k *ephemeralKey) bool { return k.id == id }) {
-			return id, nil
+			return id
 		}
 	}
 }

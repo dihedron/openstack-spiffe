@@ -172,6 +172,8 @@ func checkClaims(c iid.Claims, now time.Time, skew time.Duration) error {
 	}
 	// Compare raw seconds without multiplying into time.Duration or subtracting
 	// across int64 bounds, so an extreme exp - iat cannot wrap to a negative value.
+	// An iat too close to MaxInt64 to add the TTL skips this check, but is
+	// far in the future and fails the "not valid yet" check below.
 	const maxTTLSeconds = int64(iid.TTL / time.Second)
 	if c.IssuedAt <= math.MaxInt64-maxTTLSeconds && c.Expiry > c.IssuedAt+maxTTLSeconds {
 		return fmt.Errorf("%w: lifetime (%d to %d) exceeds %v", ErrInvalidToken, c.IssuedAt, c.Expiry, iid.TTL)

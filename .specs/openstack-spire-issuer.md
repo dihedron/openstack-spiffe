@@ -117,7 +117,7 @@ The schema must match the companion `openstack_iid` node attestor spec exactly: 
 {
   "header": {
     "alg": "RS256",
-    "kid": "2026-09-29-signer-a-key-52331",
+    "kid": "2026-09-29-signer-a-key-1844674407370955161",
     "typ": "JWT"
   },
   "payload": {

@@ -134,11 +134,7 @@ func TestKeyIDsPassTheSharedCheck(t *testing.T) {
 		s := newTestStore(t, clock, replica, "ES256")
 		ids := []string{activeOrPending(t, s)}
 		for range 3 {
-			id, err := s.newKeyID(clock.Now())
-			if err != nil {
-				t.Fatalf("newKeyID: %v", err)
-			}
-			ids = append(ids, id)
+			ids = append(ids, s.newKeyID(clock.Now()))
 		}
 		for _, id := range ids {
 			if err := iid.ValidateKeyID(id); err != nil {
@@ -191,18 +187,9 @@ func TestKeyIDsUniqueWithinSameSecondAndAcrossDays(t *testing.T) {
 	s := newTestStore(t, newFakeClock(testStart), "signer-a", "RS256")
 	first := activeOrPending(t, s)
 
-	second, err := s.newKeyID(testStart)
-	if err != nil {
-		t.Fatalf("newKeyID: %v", err)
-	}
-	third, err := s.newKeyID(testStart.Add(500 * time.Millisecond))
-	if err != nil {
-		t.Fatalf("newKeyID: %v", err)
-	}
-	nextDay, err := s.newKeyID(testStart.Add(24 * time.Hour))
-	if err != nil {
-		t.Fatalf("newKeyID: %v", err)
-	}
+	second := s.newKeyID(testStart)
+	third := s.newKeyID(testStart.Add(500 * time.Millisecond))
+	nextDay := s.newKeyID(testStart.Add(24 * time.Hour))
 	seen := map[string]bool{first: true}
 	for _, id := range []string{second, third, nextDay} {
 		if seen[id] {

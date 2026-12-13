@@ -369,7 +369,10 @@ func (s *Signer) validate(r *Result[Signer]) {
 	}
 	checkList(r, "tags.allowlist", s.Tags.Allowlist)
 	for i, key := range s.Tags.Allowlist {
-		if err := iid.ValidateTagKey(key); key != "" && err != nil {
+		if key == "" {
+			continue // reported by checkList
+		}
+		if err := iid.ValidateTagKey(key); err != nil {
 			r.errorf(KindRuleViolation, fmt.Sprintf("tags.allowlist[%d]", i), "%v", err)
 		}
 	}
