@@ -62,7 +62,7 @@ This service is a Nova **DynamicJSON vendordata target**: a REST service that `n
 - The body must be well-formed JSON of at most `max_body_bytes` (default 256 KiB: Nova forwards `user-data`, up to 64 KiB base64-encoded, together with `metadata`). Duplicate member names are rejected, so a second `instance-id` cannot be smuggled in.
 - `project-id`: required, at most 64 characters from `[A-Za-z0-9_-]`.
 - `instance-id`: required, a canonical lowercase UUID; other forms (uppercase, braces, `urn:` prefix) are rejected, so that an instance can never appear under two different `sub` values.
-- `hostname`: required, at most 255 characters, no control characters.
+- `hostname`: required, at most 255 bytes, valid UTF-8, no control or format characters (T-4).
 - `image-id`: optional (empty for instances booted from volume).
 
 **Response shape**: this service returns `{"jwt": "<token>"}` (`application/json`, `iid.VendorData`). Nova nests every DynamicJSON target's response under the target's name in `vendor_data2.json`, so instances find the token at `openstack_iid.jwt` (`iid.VendorDataResponse`), the fixed lookup path of the agent plugin (companion spec). The response must not repeat the target name: Nova adds it, and the token would end up at `openstack_iid.openstack_iid.jwt`, where the agent does not look (found on the lab, Oct 4). The body is a credential, so every `/attest` response carries `Cache-Control: no-store`. Only `POST` is accepted (`405` otherwise), and error responses carry the bare status text, never details.

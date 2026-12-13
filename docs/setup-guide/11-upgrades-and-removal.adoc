@@ -2,7 +2,7 @@
 
 === Order
 
-Upgrade *the issuer replicas before the server plugin*. A newer server plugin may refuse what an older issuer still produces. For example, the server plugin rejects tokens with control or format characters in their tags, which a newer issuer drops, and an older one may still issue. A newer issuer always produces tokens an older server plugin accepts.
+Upgrade *the issuer replicas before the server plugin*. A newer server plugin may refuse what an older issuer still produces. For example, the server plugin rejects tokens with control or format characters in their host name or tags, which a newer issuer refuses or drops, and an older one may still issue. A newer issuer always produces tokens an older server plugin accepts.
 
 Upgrade the agent plugin with your images, at any time: it only fetches and forwards tokens.
 

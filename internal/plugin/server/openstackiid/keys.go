@@ -43,8 +43,12 @@ type keySource struct {
 	lastRefetch time.Time
 	refetched   bool
 
-	cancel context.CancelFunc
-	done   chan struct{}
+	// refresh fetches the JWK Set under the key source's lifetime, not a
+	// caller's; stopped closes when close is called.
+	refresh func()
+	stopped <-chan struct{}
+	cancel  context.CancelFunc
+	done    chan struct{}
 }
 
 func newKeySource(cfg keySourceConfig) (*keySource, error) {
@@ -58,7 +62,15 @@ func newKeySource(cfg keySourceConfig) (*keySource, error) {
 		return nil, fmt.Errorf("creating JWK Set client: %w", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	k := &keySource{agg: agg, minRefetch: cfg.minRefetch, now: cfg.now, cancel: cancel, done: make(chan struct{})}
+	k := &keySource{
+		agg:        agg,
+		minRefetch: cfg.minRefetch,
+		now:        cfg.now,
+		refresh:    func() { agg.Refresh(ctx) },
+		stopped:    ctx.Done(),
+		cancel:     cancel,
+		done:       make(chan struct{}),
+	}
 	if cfg.skipBackground {
 		close(k.done)
 	} else {
@@ -95,14 +107,33 @@ func (k *keySource) keys(ctx context.Context) (map[string]keystore.PublicKey, er
 // the minimum interval ago, and reports whether it did. Concurrent callers
 // are merged: one fetches, the others wait for it and return false, so a
 // flood of tokens with made-up kids cannot turn into a flood of fetches.
+// The fetch runs under the key source's lifetime rather than the
+// caller's, so a single caller disconnecting mid-fetch cannot abort it and
+// poison the cooldown for other agents (D-6).
 func (k *keySource) refetch(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return false
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if ctx.Err() != nil || k.isStopped() {
+		return false
+	}
 	now := k.now()
 	if k.refetched && now.Sub(k.lastRefetch) < k.minRefetch {
 		return false
 	}
 	k.lastRefetch, k.refetched = now, true
-	k.agg.Refresh(ctx)
+	k.refresh()
 	return true
+}
+
+// isStopped reports whether close has been called.
+func (k *keySource) isStopped() bool {
+	select {
+	case <-k.stopped:
+		return true
+	default:
+		return false
+	}
 }

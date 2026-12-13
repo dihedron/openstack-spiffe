@@ -36,6 +36,9 @@ Every message the issuer logs at the warning level or above, and the plugins' no
 |`attestation rejected`, `attestation rejected: project not allowed`, `attestation rejected: no verification keys`, `attestation rejected: replay cache full` |Server plugin |warn, error |See _The server plugin_
 |`possible token theft: instance re-attested` |Server plugin |warn |A quick re-attestation (audit)
 |`syslog audit records dropped, they remain in SPIRE Server's log` |Server plugin |warn |Its syslog sink drops records
+|`audit records still queued for syslog may be lost` |Server plugin |warn |The syslog sink did not drain within 1.5 s at shutdown
+|`audit records of the replaced syslog sink may be lost` |Server plugin |warn |A reconfiguration replaced the syslog sink, which did not drain within 5 s
+|`could not create log file, logging to stderr` |All |warn |`<BIN>_LOG_STREAM=file` but the log file cannot be created in the working directory
 |===
 
 === Audit records

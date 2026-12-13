@@ -181,3 +181,32 @@ func TestFileChecksAttestClientCA(t *testing.T) {
 		t.Fatalf("file findings = %+v, want an error on attest.client_ca_path", got)
 	}
 }
+
+func TestFileChecksMultiBlockPEM(t *testing.T) {
+	dir := t.TempDir()
+	cert, key := writeKeyPair(t, dir, "multi", fileCheckNow.Add(365*24*time.Hour), 0o600)
+	certPEM, err := os.ReadFile(cert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonCert := pem.EncodeToMemory(&pem.Block{Type: "PARAMETERS", Bytes: []byte("dummy")})
+
+	combined := filepath.Join(dir, "combined.pem")
+	if err := os.WriteFile(combined, append(nonCert, certPEM...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result := CheckSigner("signer.yaml", []byte(signerDoc(combined, key, "")+secureSettings), fileCheckOptions())
+	if got := fileFindings(result.Findings); len(got) != 0 {
+		t.Fatalf("multi-block PEM with leading non-cert block: findings = %+v, want none\n%s", got, dump(result.Findings))
+	}
+
+	onlyNonCert := filepath.Join(dir, "only-params.pem")
+	if err := os.WriteFile(onlyNonCert, nonCert, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result = CheckSigner("signer.yaml", []byte(signerDoc(onlyNonCert, key, "")+secureSettings), fileCheckOptions())
+	want := []findingKey{{1, "tls_cert_path", SeverityError, KindFile}}
+	if got := fileFindings(result.Findings); !slices.Equal(got, want) {
+		t.Fatalf("PEM with only non-cert block: findings = %+v, want %+v", got, want)
+	}
+}

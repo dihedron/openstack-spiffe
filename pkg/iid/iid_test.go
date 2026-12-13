@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 func TestConstants(t *testing.T) {
@@ -263,11 +265,47 @@ func TestValidateHostname(t *testing.T) {
 			t.Errorf("ValidateHostname(%q) = %v, want nil", valid, err)
 		}
 	}
-	for _, invalid := range []string{"", strings.Repeat("h", 256), "vm\n01", "vm\x0001", "vm\u008501"} {
+	for _, invalid := range []string{
+		"",
+		strings.Repeat("h", 256),
+		"vm\n01",
+		"vm\x0001",
+		"vm\u008501",
+		"vm\u202e01",
+		"vm\u200b01",
+		"\ufeffvm-01",
+		"vm\xff01",
+	} {
 		if err := ValidateHostname(invalid); !errors.Is(err, ErrInvalidClaim) {
 			t.Errorf("ValidateHostname(%q) = %v, want ErrInvalidClaim", invalid, err)
 		}
 	}
+}
+
+func FuzzValidateHostname(f *testing.F) {
+	for _, seed := range []string{"", "vm-01", "vm\n01", "vm\u202e01", "vm\u200b01", "vm\xff01", strings.Repeat("a", 256)} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		err := ValidateHostname(s)
+		if err != nil {
+			if !errors.Is(err, ErrInvalidClaim) {
+				t.Fatalf("ValidateHostname(%q) returned non-ErrInvalidClaim error: %v", s, err)
+			}
+			return
+		}
+		if s == "" || len(s) > maxHostnameLength {
+			t.Fatalf("ValidateHostname(%q) accepted out-of-range length %d", s, len(s))
+		}
+		if !utf8.ValidString(s) {
+			t.Fatalf("ValidateHostname(%q) accepted invalid UTF-8", s)
+		}
+		for _, r := range s {
+			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+				t.Fatalf("ValidateHostname(%q) accepted forbidden rune %U", s, r)
+			}
+		}
+	})
 }
 
 func TestValidateTagKey(t *testing.T) {

@@ -243,3 +243,112 @@ func TestKeySourceBackgroundPolling(t *testing.T) {
 		t.Fatalf("polling continued after close: %d fetches, then %d", after, n)
 	}
 }
+
+func TestKeySourceRefetchSurvivesCallerCancel(t *testing.T) {
+	_, es, other := testKeys(t)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var s *jwksServer
+	var once sync.Once
+
+	set := jwks.Set{Keys: []jwks.Key{}}
+	for _, k := range []keystore.PublicKey{es.public(), other.public()} {
+		jwk, err := jwks.FromPublicKey(k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		set.Keys = append(set.Keys, jwk)
+	}
+	body, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		once.Do(func() { close(started) })
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	s = &jwksServer{Server: srv}
+
+	ks := newTestKeySource(t, s, &fakeClock{now: testNow})
+	callerCtx, cancel := context.WithCancel(context.Background())
+
+	done1 := make(chan bool, 1)
+	go func() { done1 <- ks.refetch(callerCtx) }()
+
+	<-started
+	cancel() // first caller drops while fetch is in flight
+
+	done2 := make(chan bool, 1)
+	go func() { done2 <- ks.refetch(context.Background()) }()
+
+	close(release)
+	if !<-done1 {
+		t.Fatal("first caller refetch = false, want true")
+	}
+	if <-done2 {
+		t.Fatal("second concurrent caller triggered a second refetch within minRefetch")
+	}
+	if got := kidsOf(t, ks); !slices.Contains(got, other.kid) {
+		t.Fatalf("kids after cancelled-caller refetch = %v, want %s loaded", got, other.kid)
+	}
+}
+
+func TestKeySourceRefetchIgnoresAlreadyCancelledCaller(t *testing.T) {
+	_, es, _ := testKeys(t)
+	s := newJWKSServer(t, es.public())
+	ks := newTestKeySource(t, s, &fakeClock{now: testNow})
+
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if ks.refetch(canceledCtx) {
+		t.Fatal("refetch with already-cancelled context returned true")
+	}
+	if n := s.fetches.Load(); n != 0 {
+		t.Fatalf("fetches = %d, want 0", n)
+	}
+	// cooldown was not consumed: a live caller still fetches immediately
+	if !ks.refetch(context.Background()) {
+		t.Fatal("live caller blocked after cancelled caller")
+	}
+	if got := kidsOf(t, ks); !slices.Equal(got, []string{es.kid}) {
+		t.Fatalf("kids = %v, want [%s]", got, es.kid)
+	}
+}
+
+func TestKeySourceCloseCancelsInFlightRefetch(t *testing.T) {
+	started := make(chan struct{})
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close)
+
+	ks := newTestKeySource(t, &jwksServer{Server: srv}, &fakeClock{now: testNow})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ks.refetch(context.Background())
+	}()
+
+	<-started
+	ks.close()
+
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("in-flight refetch did not stop when keySource closed")
+	}
+	if ks.refetch(context.Background()) {
+		t.Fatal("refetch after close = true, want false")
+	}
+}

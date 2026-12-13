@@ -152,6 +152,10 @@ type auditSink struct {
 // sent for.
 const auditDrainTimeout = 5 * time.Second
 
+// shutdownDrainTimeout bounds the drain in Close: SPIRE stops a plugin
+// through go-plugin, which kills the process 2s after asking it to exit.
+const shutdownDrainTimeout = 1500 * time.Millisecond
+
 // New returns an unconfigured Plugin.
 func New() *Plugin {
 	return &Plugin{
@@ -228,7 +232,9 @@ func (p *Plugin) applyAudit(a auditSettings) error {
 	if previous != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), auditDrainTimeout)
 		defer cancel()
-		_ = previous.handler.Close(ctx)
+		if err := previous.handler.Close(ctx); err != nil {
+			slog.Warn("audit records of the replaced syslog sink may be lost", "error", err)
+		}
 	}
 	return nil
 }
@@ -407,9 +413,10 @@ func (p *Plugin) getSettings() (*settings, error) {
 	return p.settings, nil
 }
 
-// close stops the key source's background polling, and drains and closes
-// the syslog audit sink.
-func (p *Plugin) close() {
+// Close stops the key source's background polling, and drains and closes
+// the syslog audit sink (R-2). It is safe to call on an unconfigured plugin
+// and idempotent.
+func (p *Plugin) Close() {
 	p.mu.Lock()
 	if p.settings != nil {
 		p.settings.keys.close()
@@ -418,11 +425,14 @@ func (p *Plugin) close() {
 	p.logMu.Lock()
 	defer p.logMu.Unlock()
 	if p.sink != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), auditDrainTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownDrainTimeout)
 		defer cancel()
-		_ = p.sink.handler.Close(ctx)
+		err := p.sink.handler.Close(ctx)
 		p.sink = nil
 		p.installLogging()
+		if err != nil {
+			slog.Warn("audit records still queued for syslog may be lost", "error", err)
+		}
 	}
 }
 

@@ -41,9 +41,9 @@ func checkKeyPair[T any](r *Result[T], certKey, certPath, keyKey, keyPath string
 		return
 	}
 
-	block, _ := pem.Decode(certPEM)
+	block, rest := pem.Decode(certPEM)
 	for block != nil && block.Type != "CERTIFICATE" {
-		block, _ = pem.Decode(nil)
+		block, rest = pem.Decode(rest)
 	}
 	if block == nil {
 		r.errorf(KindFile, certKey, "no PEM certificate found in %s", certPath)
