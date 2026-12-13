@@ -53,11 +53,11 @@ Whenever a PEM file contains any non-`CERTIFICATE` block before the leaf certifi
 
 **Behaviour required:**
 
-1. Store the lifecycle context created in `newKeySource` (`ctx, cancel := context.WithCancel(context.Background())`) as `k.ctx` on `keySource`.
+1. Bind the fetch to the lifecycle context created in `newKeySource` (`ctx, cancel := context.WithCancel(context.Background())`) through a `k.refresh` closure (`func() { agg.Refresh(ctx) }`), and keep `ctx.Done()` as `k.stopped`. The context itself is not stored on the struct (SonarCloud go:S8242).
 2. In `refetch(ctx)`:
    - Return `false` immediately if `ctx.Err() != nil` before acquiring the lock or updating `lastRefetch`, so an already-cancelled request never triggers a fetch or consumes the cooldown.
-   - Under `k.mu`, after checking `minRefetch` and updating `lastRefetch`, call `k.agg.Refresh(k.ctx)` instead of `k.agg.Refresh(ctx)`.
-   - `aggregator.fetch` already bounds the HTTP request with `jwks_fetch_timeout`, and `k.close()` cancels `k.ctx` so shutdown never blocks indefinitely.
+   - Under `k.mu`, after checking `minRefetch` and updating `lastRefetch`, call `k.refresh()` instead of `k.agg.Refresh(ctx)`; return `false` without fetching once `k.stopped` is closed.
+   - `aggregator.fetch` already bounds the HTTP request with `jwks_fetch_timeout`, and `k.close()` cancels the lifecycle context so shutdown never blocks indefinitely.
 
 **Acceptance criteria:**
 

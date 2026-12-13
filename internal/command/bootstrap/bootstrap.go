@@ -61,19 +61,50 @@ func Init(opts Options) func() {
 
 	// Load explicit .env first so it may set <BIN>_LOG_* and <BIN>_*_PROFILE;
 	// log the outcome once the configured handler is in place.
-	var (
-		dotenvPath   string
-		dotenvLoaded bool
-		dotenvErr    error
-	)
-	if metadata.DotEnvVarName != "" {
-		if path, ok := os.LookupEnv(metadata.DotEnvVarName); ok {
-			dotenvPath = path
-			dotenvLoaded = true
-			dotenvErr = godotenv.Load(path)
+	logDotEnv := loadExplicitDotEnv()
+
+	logFile, streamErr := installLogging(binary, opts)
+	if streamErr != nil {
+		slog.Warn("could not create log file, logging to stderr", "error", streamErr)
+	}
+	logDotEnv()
+
+	stopProfiling := startProfiling(binary)
+
+	return func() {
+		stopProfiling()
+		if logFile != nil {
+			if err := logFile.Close(); err != nil {
+				slog.Error("could not close log file", "file", logFile.Name(), "error", err)
+			}
 		}
 	}
+}
 
+// loadExplicitDotEnv loads the dotenv file named by metadata.DotEnvVarName,
+// if set, and returns a function that logs the outcome.
+func loadExplicitDotEnv() func() {
+	if metadata.DotEnvVarName == "" {
+		return func() {}
+	}
+	path, ok := os.LookupEnv(metadata.DotEnvVarName)
+	if !ok {
+		return func() {}
+	}
+	err := godotenv.Load(path)
+	return func() {
+		if err != nil {
+			slog.Error("error loading .env file", "path", path, "error", err)
+		} else {
+			slog.Info("successfully loaded .env file", "path", path)
+		}
+	}
+}
+
+// installLogging sets the default slog handler from <BIN>_LOG_LEVEL and
+// <BIN>_LOG_STREAM. It returns the log file to close on exit, if any, and
+// the error that made it fall back to stderr, for the caller to log.
+func installLogging(binary string, opts Options) (*os.File, error) {
 	configured := opts.DefaultLevel
 	if level, ok := os.LookupEnv(EnvVar(binary, "LOG_LEVEL")); ok {
 		configured = parseLogLevel(level, configured)
@@ -103,19 +134,14 @@ func Init(opts Options) func() {
 		handler = slog.NewTextHandler(writer, handlerOpts)
 	}
 	slog.SetDefault(slog.New(handler))
+	return logFile, streamErr
+}
 
-	if streamErr != nil {
-		slog.Warn("could not create log file, logging to stderr", "error", streamErr)
-	}
-
-	if dotenvLoaded {
-		if dotenvErr != nil {
-			slog.Error("error loading .env file", "path", dotenvPath, "error", dotenvErr)
-		} else {
-			slog.Info("successfully loaded .env file", "path", dotenvPath)
-		}
-	}
-
+// startProfiling starts the private CPU and memory profiles the operator
+// asked for with <BIN>_CPU_PROFILE and <BIN>_MEM_PROFILE, and returns the
+// function that flushes and closes them. Profiling is off unless one of
+// these variables is set, and the files are created 0600 (I-5).
+func startProfiling(binary string) func() {
 	var cpuprof, memprof *os.File
 	if filename := os.Getenv(EnvVar(binary, "CPU_PROFILE")); filename != "" {
 		f, err := createPrivate(filename)
@@ -145,13 +171,11 @@ func Init(opts Options) func() {
 		}
 		if memprof != nil {
 			runtime.GC() // get up-to-date statistics
-			if err := pprof.WriteHeapProfile(memprof); err != nil {
+			// Opt-in operator diagnostics, off unless <BIN>_MEM_PROFILE is set.
+			if err := pprof.WriteHeapProfile(memprof); err != nil { // NOSONAR go:S4507
 				slog.Error("could not write memory profile", "error", err)
 			}
 			closeProfile(memprof)
-		}
-		if logFile != nil {
-			_ = logFile.Close()
 		}
 	}
 }
