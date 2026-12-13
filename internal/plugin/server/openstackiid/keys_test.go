@@ -348,4 +348,7 @@ func TestKeySourceCloseCancelsInFlightRefetch(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("in-flight refetch did not stop when keySource closed")
 	}
+	if ks.refetch(context.Background()) {
+		t.Fatal("refetch after close = true, want false")
+	}
 }

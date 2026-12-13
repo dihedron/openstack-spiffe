@@ -84,12 +84,11 @@ func Init(opts Options) func() {
 // loadExplicitDotEnv loads the dotenv file named by metadata.DotEnvVarName,
 // if set, and returns a function that logs the outcome.
 func loadExplicitDotEnv() func() {
-	if metadata.DotEnvVarName == "" {
-		return func() {}
-	}
 	path, ok := os.LookupEnv(metadata.DotEnvVarName)
-	if !ok {
-		return func() {}
+	if metadata.DotEnvVarName == "" || !ok {
+		return func() {
+			// no explicit dotenv file: nothing was loaded, nothing to report
+		}
 	}
 	err := godotenv.Load(path)
 	return func() {
