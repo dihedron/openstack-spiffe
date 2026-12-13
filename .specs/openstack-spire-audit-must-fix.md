@@ -107,6 +107,7 @@ Note: `spire-plugin-sdk/pluginmain.Serve` delegates to `hashicorp/go-plugin.Serv
 
 - Calling `plugin.Close()` on an unconfigured plugin or calling it twice does not panic or block.
 - Calling `plugin.Close()` after logging audit records with `audit_syslog.enabled = true` flushes queued datagrams to the Unix datagram socket before returning and stops JWKS polling.
+- `Close()` bounds the drain with `shutdownDrainTimeout` (1.5 s), not `auditDrainTimeout` (5 s): SPIRE stops plugins through go-plugin, whose `Client.Kill()` sends SIGKILL 2 s after the graceful shutdown request. A drain that times out, here or when a reconfiguration replaces the sink, is logged as a warning, never discarded.
 
 ---
 
@@ -129,7 +130,7 @@ Note: `spire-plugin-sdk/pluginmain.Serve` delegates to `hashicorp/go-plugin.Serv
    - `EnvVar(binary, suffix string) string`: builds `<UPPER_UNDERSCORE_BASE>_<SUFFIX>` consistently (also reused by `cmd/openstack-spire-issuer/command/service/start.go`).
    - `Init(opts Options) func()`:
      - Loads `metadata.DotEnvVarName` if set, logging `"successfully loaded .env file"` only when `godotenv.Load` succeeds.
-     - Configures `slog.Default()` using `opts.DefaultLevel` (`slog.LevelInfo` for the issuer, `LevelNone` for the plugins), `opts.KeepAudit` (`true` for the issuer so `syslog.KeepAudit` wraps the handler; `false` for plugins), `<BIN>_LOG_LEVEL` (never returning early before `slog.SetDefault`), and `<BIN>_LOG_STREAM` (`stderr`, `stdout`, or `file` opened with mode `0o600`).
+     - Configures `slog.Default()` using `opts.DefaultLevel` (`slog.LevelInfo` for the issuer, `LevelNone` for the plugins) — under SPIRE the plugin default has no effect, because SPIRE installs its own logger through `SetLogger`; it only applies when a plugin binary runs outside SPIRE (e.g. `--help`, `version`), `opts.KeepAudit` (`true` for the issuer so `syslog.KeepAudit` wraps the handler; `false` for plugins), `<BIN>_LOG_LEVEL` (never returning early before `slog.SetDefault`), and `<BIN>_LOG_STREAM` (`stderr`, `stdout`, or `file` opened with mode `0o600`; if the file cannot be created, `Init` falls back to stderr and logs a warning once the handler is installed).
      - Opens `<BIN>_CPU_PROFILE` and `<BIN>_MEM_PROFILE` via `createPrivate` (`0o600` + `Chmod(0o600)`). Only calls `pprof.StartCPUProfile(f)` when `createPrivate` succeeds; if `StartCPUProfile` fails, closes `f` and leaves `cpuprof = nil`.
      - Returns a `cleanup()` closure that stops CPU profiling, writes the heap profile, and closes any open profile files.
    - `LoadDotEnv()`: loads an optional `.env` file from the working directory, ignoring `fs.ErrNotExist`.

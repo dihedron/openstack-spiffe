@@ -81,10 +81,11 @@ func Init(opts Options) func() {
 
 	writer := opts.writer
 	var logFile *os.File
+	var streamErr error
 	if writer == nil {
 		writer = os.Stderr
 		if stream, ok := os.LookupEnv(EnvVar(binary, "LOG_STREAM")); ok {
-			writer, logFile = openLogStream(binary, stream)
+			writer, logFile, streamErr = openLogStream(binary, stream)
 		}
 	}
 
@@ -102,6 +103,10 @@ func Init(opts Options) func() {
 		handler = slog.NewTextHandler(writer, handlerOpts)
 	}
 	slog.SetDefault(slog.New(handler))
+
+	if streamErr != nil {
+		slog.Warn("could not create log file, logging to stderr", "error", streamErr)
+	}
 
 	if dotenvLoaded {
 		if dotenvErr != nil {
@@ -201,21 +206,24 @@ func parseLogLevel(value string, fallback slog.Level) slog.Level {
 	}
 }
 
-func openLogStream(binary, stream string) (io.Writer, *os.File) {
+// openLogStream returns the writer for LOG_STREAM and, for "file", the file
+// to close on exit; if the file cannot be created it falls back to stderr
+// and returns the error, for the caller to log once logging is set up.
+func openLogStream(binary, stream string) (io.Writer, *os.File, error) {
 	switch strings.ToLower(stream) {
 	case "stderr", "error", "err", "e":
-		return os.Stderr, nil
+		return os.Stderr, nil, nil
 	case "stdout", "output", "out", "o":
-		return os.Stdout, nil
+		return os.Stdout, nil, nil
 	case "file":
 		filename := fmt.Sprintf("%s-%d.log", filepath.Base(binary), os.Getpid())
 		f, err := createPrivate(filename)
 		if err != nil {
-			return os.Stderr, nil
+			return os.Stderr, nil, fmt.Errorf("creating log file %s: %w", filename, err)
 		}
-		return f, f
+		return f, f, nil
 	default:
-		return os.Stderr, nil
+		return os.Stderr, nil, nil
 	}
 }
 

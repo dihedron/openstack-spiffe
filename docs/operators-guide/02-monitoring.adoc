@@ -27,7 +27,7 @@ Four kinds of audit records are written whatever the log level, even with `off`,
 |`reattest_alert` |Server plugin |An instance attested again within `reattest_alert_window`
 |===
 
-With `audit.syslog.enabled` on the signers and `audit_syslog.enabled` in the server plugin, these records also go to the local syslog daemon, with the `authpriv` facility by default. Forward them from there to a central, append-only store, and keep them as long as your incident response needs: they are the only record of which tokens were issued and which identities were given.
+With `audit.syslog.enabled` on the signers and `audit_syslog.enabled` in the server plugin, these records also go to the local syslog daemon, with the `authpriv` facility by default. Forward them from there to a central, append-only store, and keep them as long as your incident response needs: they are the only record of which tokens were issued and which identities were given. When SPIRE Server stops the server plugin, the plugin has 1.5 s to send the records still queued, because SPIRE kills plugins that are still running 2 s after asking them to stop; any records it cannot send in time remain in SPIRE Server's log.
 
 *Following a token.* Every token's ID, `jti`, is in the issuer's `token_issued` record and in the server plugin's `agent_attested` record:
 

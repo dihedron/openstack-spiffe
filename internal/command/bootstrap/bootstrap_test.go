@@ -238,3 +238,23 @@ func TestExitCode(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenLogStreamFileFailureFallsBackToStderr(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to a read-only directory")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	t.Chdir(dir)
+
+	w, f, err := openLogStream("test-bin", "file")
+	if err == nil {
+		t.Fatal("openLogStream(file) in a read-only directory: err = nil, want an error")
+	}
+	if w != os.Stderr || f != nil {
+		t.Fatalf("openLogStream fallback = (%v, %v), want (os.Stderr, nil)", w, f)
+	}
+}

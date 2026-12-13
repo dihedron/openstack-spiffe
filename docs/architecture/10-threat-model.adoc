@@ -98,7 +98,7 @@ Each threat below has one of these statuses, after every control described in th
 |===
 |ID |Threat |Controls |Status, residual
 |R-1 |A token issued leaves no trace, so one obtained with stolen credentials (S-3), or later abused (S-4), cannot be traced to its caller or replica |One `token_issued` audit record per token (request ID, caller, client address and certificate, project and instance IDs, `jti`, key ID, times), written whatever the log level, and optionally sent to syslog for a central store |Mitigated
-|R-2 |An attestation cannot be matched with the issuance of its token |The `agent_attested` record carries the token's `jti`, key ID and times; optionally sent to syslog and drained on plugin shutdown |Mitigated
+|R-2 |An attestation cannot be matched with the issuance of its token |The `agent_attested` record carries the token's `jti`, key ID and times; optionally sent to syslog and drained on plugin shutdown, within 1.5 s because SPIRE kills the plugin 2 s after asking it to stop |Mitigated
 |R-3 |Ephemeral keys leave no trace: after a restart, nobody can prove which key a past token was signed with |Key lifecycle records with the key ID, algorithm and thumbprint |Mitigated
 |===
 
