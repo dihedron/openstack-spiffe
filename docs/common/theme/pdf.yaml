@@ -1,0 +1,138 @@
+page:
+  size: A4
+  margin:
+    top: 33mm
+    right: 22mm
+    bottom: 26mm
+    left: 22mm
+
+text:
+  font: default-serif-font
+  size: 10.5pt
+  leading: 15pt
+  align: justify
+  hyphenate: true
+  space-after: 7pt
+
+title:
+  font: default-sans-font
+  colour: ink
+  size: 30pt
+  leading: 34pt
+  space-after: 16pt
+
+block:
+  padding: 7pt
+  radius: 0pt
+  border-colour: hairline
+  border-width: 0.5pt
+
+  heading:
+    font: default-sans-font
+    colour: contour
+    levels:
+      - { size: 26pt, leading: 30pt, space-before: 0pt,  space-after: 12pt }
+      - { size: 21pt, leading: 25pt, space-before: 6pt,  space-after: 10pt }
+      - { size: 15pt, leading: 19pt, space-before: 14pt, space-after: 5pt }
+      - { size: 12.5pt, leading: 16pt, space-before: 12pt, space-after: 4pt }
+      - { size: 11pt, leading: 15pt, space-before: 10pt, space-after: 3pt }
+      - { size: 11pt, leading: 15pt, space-before: 10pt, space-after: 3pt }
+
+  # a listing sits on a faint tint: no rule, no box; the values are copied
+  code:
+    font: default-mono-font
+    size: 8.5pt
+    leading: 11.5pt
+    background: tint
+    space-after: 8pt
+    highlight: github
+
+  list:
+    indent: 16pt
+    space: 3pt
+
+  # a map legend entry: a hairline frame in the colour of the kind, no fill,
+  # the label in capitals
+  admonition:
+    padding: 7pt
+    bar-width: 0pt
+    border-width: 0.6pt
+    background: "#ffffff"
+    label:
+      text-transform: uppercase
+    kinds:
+      note:      { colour: water }
+      tip:       { colour: forest }
+      important: { colour: survey-red }
+      warning:   { colour: survey-red }
+      caution:   { colour: contour }
+
+  sidebar:
+    background: "#ffffff"
+  quote:
+    bar-colour: contour
+    bar-width: 1pt
+
+  # ruled tables: hairlines, the header in the collar's face, no fills
+  table:
+    font: default-sans-font
+    size: 9.5pt
+    leading: 12pt
+    colour: ink
+    border-colour: hairline
+    border-width: 0.5pt
+    padding: 4pt
+    header-background: "#ffffff"
+    header-colour: contour
+    stripes: none
+
+  image:
+    caption:
+      font: default-sans-font
+      size: 9pt
+      leading: 12pt
+      colour: quiet
+
+roles:
+  key: { colour: survey-red, bold: true }   # [.key]#the one value that matters#
+
+footnote:
+  size: 8.5pt
+  leading: 11pt
+
+# the collar: series name, the logo roundel, the chapter over a ticked
+# neatline; the foot neatline mirrors it, with the sheet's title and the page
+header:
+  font: default-sans-font
+  size: 8pt
+  colour: quiet
+  distance: 13mm
+  recto: { left: "OPENSTACK-SPIFFE", center: "image:logo.png[height=22pt]", right: "{section-title}" }
+  verso: { left: "OPENSTACK-SPIFFE", center: "image:logo.png[height=22pt]", right: "{section-title}" }
+  rule:
+    width: 100%
+    gap: 2.5mm
+    image: neatline-head.svg
+    image-height: 1.8mm
+
+footer:
+  font: default-sans-font
+  size: 8pt
+  colour: quiet
+  distance: 12mm
+  recto: { left: "{doctitle}", center: "", right: "{page-number}" }
+  verso: { left: "{doctitle}", center: "", right: "{page-number}" }
+  rule:
+    width: 100%
+    gap: 2.5mm
+    image: neatline-foot.svg
+    image-height: 1.8mm
+
+title-page:
+  top: 150pt
+  title-size: 30pt
+  title-leading: 36pt
+  detail-size: 12pt
+  gap: 14pt
+  logo-width: 60mm
+  logo-gap: 22pt

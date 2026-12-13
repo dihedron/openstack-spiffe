@@ -1,0 +1,56 @@
+# The openstack-spiffe manuals: each one a sheet of a survey map series.
+# The collar (running head and foot) orients, the column reads. See
+# DESIGN.md at the root of the repository for the reasoning.
+#
+# Fonts (SIL OFL 1.1, licences and SHA256SUMS in fonts/):
+#   Barlow Semi Condensed  headings, labels, table headers, the collar
+#   Source Serif 4         the column
+#   Source Code Pro        code
+name: openstack-spiffe
+version: 0.1.0
+description: The openstack-spiffe manuals, set as a survey map sheet series.
+extends: default
+
+fonts:
+  default-serif-font:
+    regular: SourceSerif4-Regular.ttf
+    bold: SourceSerif4-Semibold.ttf
+    italic: SourceSerif4-It.ttf
+    bold-italic: SourceSerif4-SemiboldIt.ttf
+  default-sans-font:
+    regular: BarlowSemiCondensed-Medium.ttf
+    bold: BarlowSemiCondensed-SemiBold.ttf
+    italic: BarlowSemiCondensed-Medium.ttf
+    bold-italic: BarlowSemiCondensed-SemiBold.ttf
+  default-mono-font:
+    regular: SourceCodePro-Regular.ttf
+    bold: SourceCodePro-Semibold.ttf
+    italic: SourceCodePro-It.ttf
+    bold-italic: SourceCodePro-Semibold.ttf
+
+colours:
+  ink: "#1d1d1b"
+  contour: "#9c5a2c"     # the collar, the neatlines, headings
+  water: "#2f6fa7"       # notes
+  forest: "#4f7d2c"      # tips
+  survey-red: "#c8102e"  # warnings, and the one value that matters
+  hairline: "#c9c4bc"    # table rows and block edges
+  tint: "#f6f3ee"        # the paper under a listing
+  quiet: "#5e5a54"       # captions, the collar text
+  default-text-colour: ink
+  default-heading-colour: contour
+  default-code-background: tint
+  default-rule-colour: hairline
+  default-border-colour: hairline
+  default-note-colour: water
+  default-tip-colour: forest
+  default-important-colour: survey-red
+  default-warning-colour: survey-red
+  default-caution-colour: contour
+  default-link-colour: water
+  default-muted-colour: quiet
+  red: survey-red
+  green: forest
+  blue: water
+
+pdf: pdf.yaml
