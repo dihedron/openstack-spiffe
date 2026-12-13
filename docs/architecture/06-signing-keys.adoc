@@ -32,7 +32,7 @@ If a rotation lands while a token is being signed, signing is retried once with 
 
 === Key IDs
 
-Every key gets an ID, `+<YYYY-MM-DD>-<replica_id>-key-<n>+`, where the date is the key's creation date and `n` the number of seconds since midnight, bumped if needed so that it strictly increases within a process. Key IDs never collide across replicas, which have distinct `replica_id`s, nor across restarts. If two sources ever publish the same key ID with different key material (which only a duplicated `replica_id` could cause), every merged set excludes that key ID: a conflict fails closed.
+Every key gets an ID, `+<YYYY-MM-DD>-<replica_id>-key-<n>+`, where the date is the key's UTC creation date and `n` is a random positive integer from `crypto/rand`. Key IDs never collide across replicas, which have distinct `replica_id`s, nor across restarts—even within the same second or after a backward clock step. If two sources ever publish the same key ID with different key material (which only a duplicated `replica_id` could cause), every merged set excludes that key ID: a conflict fails closed.
 
 === Memory protection
 

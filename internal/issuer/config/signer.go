@@ -18,9 +18,6 @@ import (
 const (
 	// BackendEphemeralMemory keeps a per-replica key pair in memory only.
 	BackendEphemeralMemory = "ephemeral_memory"
-	// BackendVaultTransit delegates signing to HashiCorp Vault's transit
-	// engine (not implemented yet).
-	BackendVaultTransit = "vault_transit"
 )
 
 const (
@@ -134,7 +131,7 @@ type AuditSyslog struct {
 
 // KeyStore configures the signing keys.
 type KeyStore struct {
-	// Backend is one of BackendEphemeralMemory, BackendVaultTransit.
+	// Backend must be BackendEphemeralMemory.
 	Backend string `yaml:"backend"`
 	// Algorithm is the JWS algorithm: RS256 or ES256.
 	Algorithm string `yaml:"algorithm"`
@@ -148,8 +145,6 @@ type KeyStore struct {
 	// that no page holding key material is ever written to swap; service
 	// start refuses to start if it cannot (I-4).
 	LockMemory bool `yaml:"lock_memory"`
-	// VaultProxyEndpoint is the Vault proxy URL (vault_transit only).
-	VaultProxyEndpoint string `yaml:"vault_proxy_endpoint"`
 }
 
 // ClientAddress configures how the client address, which keys the
@@ -336,12 +331,8 @@ func (s *Signer) validate(r *Result[Signer]) {
 		r.errorf(KindRuleViolation, "replica_id", "%q must be a lowercase DNS label (set it explicitly if the hostname is not one)", s.ReplicaID)
 	}
 
-	switch s.KeyStore.Backend {
-	case BackendEphemeralMemory:
-	case BackendVaultTransit:
-		r.errorf(KindRuleViolation, "key_store.backend", "%q is not supported yet", BackendVaultTransit)
-	default:
-		r.errorf(KindRuleViolation, "key_store.backend", "%q is not one of %v", s.KeyStore.Backend, []string{BackendEphemeralMemory, BackendVaultTransit})
+	if s.KeyStore.Backend != BackendEphemeralMemory {
+		r.errorf(KindRuleViolation, "key_store.backend", "%q is not one of %v", s.KeyStore.Backend, []string{BackendEphemeralMemory})
 	}
 	if !slices.Contains(signingAlgorithms, s.KeyStore.Algorithm) {
 		r.errorf(KindRuleViolation, "key_store.algorithm", "%q is not one of %v", s.KeyStore.Algorithm, signingAlgorithms)
@@ -377,6 +368,11 @@ func (s *Signer) validate(r *Result[Signer]) {
 		r.errorf(KindRuleViolation, "custom_claims", "%d bytes once serialized, at most %d allowed", size, iid.MaxCustomClaimsBytes)
 	}
 	checkList(r, "tags.allowlist", s.Tags.Allowlist)
+	for i, key := range s.Tags.Allowlist {
+		if err := iid.ValidateTagKey(key); key != "" && err != nil {
+			r.errorf(KindRuleViolation, fmt.Sprintf("tags.allowlist[%d]", i), "%v", err)
+		}
+	}
 
 	if len(s.Keystone.AllowedUsers) == 0 {
 		r.errorf(KindRuleViolation, "keystone.allowed_users", "must list at least one user")
@@ -479,9 +475,6 @@ func (s *Signer) warn(r *Result[Signer]) {
 	}
 	if len(s.Tags.Allowlist) == 0 {
 		r.warnf("tags.allowlist", "not set: every string-valued metadata entry (up to %d bytes) is copied into tokens", iid.MaxTagsBytes)
-	}
-	if s.KeyStore.VaultProxyEndpoint != "" && s.KeyStore.Backend != BackendVaultTransit {
-		r.warnf("key_store.vault_proxy_endpoint", "ignored by the %q backend", s.KeyStore.Backend)
 	}
 	warnClientAddress(r, s.ClientAddress)
 	if !s.KeyStore.LockMemory && s.KeyStore.Backend == BackendEphemeralMemory {

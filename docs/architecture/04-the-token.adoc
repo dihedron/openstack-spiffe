@@ -12,7 +12,7 @@ The token is a JSON Web Token (JWT), signed with the issuer replica's key (JWS c
 |`typ` |`JWT`
 |===
 
-The key ID tells which replica signed the token, and when the key was created. It is unique across replicas and across restarts of a replica: the date and the seconds since midnight (`n`) never repeat within a replica.
+The key ID tells which replica signed the token, and the UTC date the key was created. It is unique across replicas and across restarts of a replica: each key gets a random positive integer (`n`) from `crypto/rand`.
 
 === Claims
 

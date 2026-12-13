@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -71,10 +72,10 @@ type lifecycleRecord struct {
 // in Run, never on the signing path.
 //
 // kids have the form <YYYY-MM-DD>-<replica-id>-key-<n>, where the date is the
-// UTC generation date and n the number of seconds since UTC midnight, bumped
-// if needed so that it strictly increases within the process; kids are thus
-// unique across replicas (distinct replica IDs) and across restarts of the
-// same replica.
+// UTC generation date and n is a random positive integer from crypto/rand;
+// kids are thus unique across replicas (distinct replica IDs) and across
+// restarts of the same replica, even within the same second or after a
+// backward clock step.
 //
 // Ephemeral is safe for concurrent use.
 type Ephemeral struct {
@@ -89,9 +90,6 @@ type Ephemeral struct {
 	// keys is ordered by activation time; the last one is either active or
 	// pending, earlier ones are active (at most one) or retired.
 	keys []*ephemeralKey
-	// lastDate and lastN are the date and sequence of the latest kid.
-	lastDate string
-	lastN    int
 	// generated counts the keys generated, the first one included.
 	generated uint64
 }
@@ -386,8 +384,13 @@ func (e *Ephemeral) addKey(ctx context.Context) error {
 
 	e.mu.Lock()
 	now := e.now()
+	id, err := e.newKeyID(now)
+	if err != nil {
+		e.mu.Unlock()
+		return err
+	}
 	key := &ephemeralKey{
-		id:          e.newKeyID(now),
+		id:          id,
 		algorithm:   e.algorithm,
 		signer:      signer,
 		thumbprint:  thumbprint,
@@ -432,15 +435,23 @@ func (e *Ephemeral) logLifecycle(ctx context.Context, r lifecycleRecord, extra .
 
 // newKeyID returns the kid for a key generated at t; callers must hold the
 // write lock (or own e exclusively).
-func (e *Ephemeral) newKeyID(t time.Time) string {
-	t = t.UTC()
-	date := t.Format(time.DateOnly)
-	n := t.Hour()*3600 + t.Minute()*60 + t.Second()
-	if date == e.lastDate && n <= e.lastN {
-		n = e.lastN + 1
+func (e *Ephemeral) newKeyID(t time.Time) (string, error) {
+	date := t.UTC().Format(time.DateOnly)
+	prefix := fmt.Sprintf("%s-%s-key-", date, e.replicaID)
+	for {
+		var b [8]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			return "", fmt.Errorf("generating key ID: %w", err)
+		}
+		n := binary.BigEndian.Uint64(b[:])
+		if n == 0 {
+			continue
+		}
+		id := fmt.Sprintf("%s%d", prefix, n)
+		if !slices.ContainsFunc(e.keys, func(k *ephemeralKey) bool { return k.id == id }) {
+			return id, nil
+		}
 	}
-	e.lastDate, e.lastN = date, n
-	return fmt.Sprintf("%s-%s-key-%d", date, e.replicaID, n)
 }
 
 // activeIndex returns the index of the key active at now, or -1 if none is;

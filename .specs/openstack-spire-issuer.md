@@ -188,7 +188,7 @@ This is the highest-risk component in the whole system: compromise of a signing 
 1. **Vault transit** (`vault_transit`, recommended for enterprise persistence): signing is offloaded to a HashiCorp Vault REST API proxy (`key_store.vault_proxy_endpoint`); the private key never leaves Vault. Dual-cluster token replication and DBOS durable workflows provide the high-throughput, data-plane resilience that instance boot storms require, without writing private keys to disk.
 2. **Ephemeral in-memory keys** (`ephemeral_memory`, recommended for stateless simplicity): each replica generates its key pairs entirely in memory and never persists them; if the replica restarts, it simply generates a new key. The public halves are published through the JWKS endpoint.
 
-The `ephemeral_memory` backend is implemented first; `vault_transit` comes later behind the same interface (until then, the configuration check reports it as not supported).
+The `ephemeral_memory` backend is implemented first; `vault_transit` comes later behind the same interface (and its configuration keys will be added when that backend is implemented).
 
 **Memory protection** (I-4, I-5): with `ephemeral_memory`, process memory is the only place keys exist, so it must not leak through the usual side doors:
 
@@ -216,7 +216,7 @@ The `ephemeral_memory` backend is implemented first; `vault_transit` comes later
 
 **Replica topology**: the service runs as multiple independent, share-nothing replicas, each with its own keys; their public keys are merged for the SPIRE Server by the replicas themselves (peer aggregation) or by the JWKS aggregator (see below).
 
-- **kid**: every key gets a unique kid at creation, and every token is tagged with the kid of the key that signed it. The format is `<YYYY-MM-DD>-<replica-id>-key-<n>` (e.g. `2026-09-29-signer-a-key-52331`), where the date is the UTC date the key was generated and `n` the number of seconds since UTC midnight at that moment, bumped when needed so that it strictly increases within a process. Kids therefore never collide across replicas, nor across restarts of the same replica (a counter restarting from 1 would reuse a kid with different key material, which the aggregator would exclude).
+- **kid**: every key gets a unique kid at creation, and every token is tagged with the kid of the key that signed it. The format is `<YYYY-MM-DD>-<replica-id>-key-<n>` (e.g. `2026-09-29-signer-a-key-1844674407370955161`), where the date is the UTC date the key was generated and `n` is a random positive integer from `crypto/rand`. Kids therefore never collide across replicas, nor across restarts of the same replica—even within the same second or after a backward NTP clock step (a counter restarting from 1 or a clock-derived suffix could reuse a kid with different key material, which the aggregator would exclude).
 - **replica_id** is a lowercase DNS label, unique across replicas; if not configured, it is derived from the first label of the hostname (`config check` warns about it).
 - **Publication before use**: a token must never carry a kid the aggregated JWKS cannot serve yet, whether served by a peer replica or by the aggregator. Each new key is generated and published in the replica's JWKS `key_store.publish_ahead` (default 2m) before it is used for signing; `publish_ahead` must exceed `peers.poll_interval` plus `peers.fetch_timeout` plus `peers.cache_max_age` (when peers are configured), and the aggregator's `poll_interval` plus `fetch_timeout` plus `cache_max_age`. The poll and fetch terms bound how late a merged set picks up a new key; the cache term bounds how long a consumer may keep serving itself an older copy of the merged set, so that a new kid reaches the SPIRE Server before its first use without relying on its re-fetch on an unknown kid (which remains as a fallback, e.g. for a peer that was unreachable). At startup, a replica reports not ready (`/readiness` → `503`) until its first key has been published for `publish_ahead`.
 - **Signing**: only the active key signs, and the token header carries its kid. If a rotation lands while a token is being signed, signing is retried once with the new active key; if it fails again, the request is rejected with `503`.
@@ -374,12 +374,11 @@ tls_cert_path: "/etc/openstack-spire-issuer/tls.crt"    # required
 tls_key_path: "/etc/openstack-spire-issuer/tls.key"     # required
 replica_id: "signer-a"                                  # default: first label of the hostname
 key_store:
-  backend: "ephemeral_memory"                           # or "vault_transit" (later)
+  backend: "ephemeral_memory"
   algorithm: "RS256"                                    # or "ES256"
   rotation_interval: "24h"                              # at least 5m
   publish_ahead: "2m"                                   # > poll_interval + fetch_timeout + cache_max_age of peers and aggregator
   lock_memory: true                                     # lock the process memory into RAM (I-4); false: warning
-  vault_proxy_endpoint: "https://vault-proxy.internal:8200"  # vault_transit only
 token_ttl_seconds: 300                                  # at most 300
 rate_limit_per_instance: "1/5s"
 rate_limit_per_source: "200/1s"

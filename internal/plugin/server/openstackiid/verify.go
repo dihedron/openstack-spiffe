@@ -20,6 +20,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"strings"
 	"time"
@@ -169,8 +170,11 @@ func checkClaims(c iid.Claims, now time.Time, skew time.Duration) error {
 	if c.NotBefore > c.IssuedAt || c.IssuedAt >= c.Expiry {
 		return fmt.Errorf("%w: inconsistent times (nbf %d, iat %d, exp %d)", ErrInvalidToken, c.NotBefore, c.IssuedAt, c.Expiry)
 	}
-	if lifetime := time.Duration(c.Expiry-c.IssuedAt) * time.Second; lifetime > iid.TTL {
-		return fmt.Errorf("%w: lifetime %v exceeds %v", ErrInvalidToken, lifetime, iid.TTL)
+	// Compare raw seconds without multiplying into time.Duration or subtracting
+	// across int64 bounds, so an extreme exp - iat cannot wrap to a negative value.
+	const maxTTLSeconds = int64(iid.TTL / time.Second)
+	if c.IssuedAt <= math.MaxInt64-maxTTLSeconds && c.Expiry > c.IssuedAt+maxTTLSeconds {
+		return fmt.Errorf("%w: lifetime (%d to %d) exceeds %v", ErrInvalidToken, c.IssuedAt, c.Expiry, iid.TTL)
 	}
 	// then against this server's clock, with tolerance
 	latest := now.Add(skew)

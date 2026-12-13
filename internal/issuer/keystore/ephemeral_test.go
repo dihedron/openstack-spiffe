@@ -10,6 +10,7 @@ import (
 	"errors"
 	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -108,8 +109,14 @@ func TestKeyIDFormat(t *testing.T) {
 	if len(ids) != 1 {
 		t.Fatalf("expected exactly the first key, got %v", ids)
 	}
-	if want := "2026-09-29-signer-a-key-52331"; ids[0] != want {
-		t.Fatalf("kid = %q, want %q", ids[0], want)
+	const wantPrefix = "2026-09-29-signer-a-key-"
+	suffix, ok := strings.CutPrefix(ids[0], wantPrefix)
+	if !ok {
+		t.Fatalf("kid = %q, want prefix %q", ids[0], wantPrefix)
+	}
+	n, err := strconv.ParseUint(suffix, 10, 64)
+	if err != nil || n == 0 {
+		t.Fatalf("kid %q: suffix %q must be a positive integer", ids[0], suffix)
 	}
 	if err := iid.ValidateKeyID(ids[0]); err != nil {
 		t.Fatalf("kid %q: %v", ids[0], err)
@@ -127,7 +134,11 @@ func TestKeyIDsPassTheSharedCheck(t *testing.T) {
 		s := newTestStore(t, clock, replica, "ES256")
 		ids := []string{activeOrPending(t, s)}
 		for range 3 {
-			ids = append(ids, s.newKeyID(clock.Now()))
+			id, err := s.newKeyID(clock.Now())
+			if err != nil {
+				t.Fatalf("newKeyID: %v", err)
+			}
+			ids = append(ids, id)
 		}
 		for _, id := range ids {
 			if err := iid.ValidateKeyID(id); err != nil {
@@ -141,8 +152,13 @@ func TestKeyIDUsesUTCDate(t *testing.T) {
 	// 01:00 in UTC+2 is still the previous day (23:00) in UTC.
 	local := time.Date(2026, 9, 30, 1, 0, 0, 0, time.FixedZone("CEST", 2*60*60))
 	s := newTestStore(t, newFakeClock(local), "signer-a", "RS256")
-	if got, want := publishedIDs(t, s)[0], "2026-09-29-signer-a-key-82800"; got != want {
-		t.Fatalf("kid = %q, want %q", got, want)
+	got := publishedIDs(t, s)[0]
+	const wantPrefix = "2026-09-29-signer-a-key-"
+	if !strings.HasPrefix(got, wantPrefix) {
+		t.Fatalf("kid = %q, want prefix %q", got, wantPrefix)
+	}
+	if err := iid.ValidateKeyID(got); err != nil {
+		t.Fatalf("kid %q: %v", got, err)
 	}
 }
 
@@ -158,25 +174,47 @@ func TestKeyIDsUniqueAcrossReplicas(t *testing.T) {
 func TestKeyIDsUniqueAcrossRestarts(t *testing.T) {
 	clock := newFakeClock(testStart)
 	first := activeOrPending(t, newTestStore(t, clock, "signer-a", "RS256"))
-	clock.Advance(time.Second)
+	// Restart within the exact same second (e.g. fast ES256 restart).
 	second := activeOrPending(t, newTestStore(t, clock, "signer-a", "RS256"))
 	if first == second {
-		t.Fatalf("restarted replica reused kid %q", first)
+		t.Fatalf("same-second restart reused kid %q", first)
+	}
+	// Restart after a backward NTP clock step.
+	clock.Advance(-time.Minute)
+	third := activeOrPending(t, newTestStore(t, clock, "signer-a", "RS256"))
+	if third == first || third == second {
+		t.Fatalf("restart after backward clock step reused kid %q", third)
 	}
 }
 
-func TestKeyIDsStrictlyIncreaseWithinTheSameSecond(t *testing.T) {
+func TestKeyIDsUniqueWithinSameSecondAndAcrossDays(t *testing.T) {
 	s := newTestStore(t, newFakeClock(testStart), "signer-a", "RS256")
-	// the first key already took second 52331
-	if got, want := s.newKeyID(testStart), "2026-09-29-signer-a-key-52332"; got != want {
-		t.Fatalf("kid = %q, want %q", got, want)
+	first := activeOrPending(t, s)
+
+	second, err := s.newKeyID(testStart)
+	if err != nil {
+		t.Fatalf("newKeyID: %v", err)
 	}
-	if got, want := s.newKeyID(testStart.Add(500*time.Millisecond)), "2026-09-29-signer-a-key-52333"; got != want {
-		t.Fatalf("kid = %q, want %q", got, want)
+	third, err := s.newKeyID(testStart.Add(500 * time.Millisecond))
+	if err != nil {
+		t.Fatalf("newKeyID: %v", err)
 	}
-	// a new day starts over from the seconds of that day
-	if got, want := s.newKeyID(testStart.Add(24*time.Hour)), "2026-09-30-signer-a-key-52331"; got != want {
-		t.Fatalf("kid = %q, want %q", got, want)
+	nextDay, err := s.newKeyID(testStart.Add(24 * time.Hour))
+	if err != nil {
+		t.Fatalf("newKeyID: %v", err)
+	}
+	seen := map[string]bool{first: true}
+	for _, id := range []string{second, third, nextDay} {
+		if seen[id] {
+			t.Fatalf("duplicate kid %q", id)
+		}
+		seen[id] = true
+		if err := iid.ValidateKeyID(id); err != nil {
+			t.Fatalf("kid %q: %v", id, err)
+		}
+	}
+	if !strings.HasPrefix(nextDay, "2026-09-30-signer-a-key-") {
+		t.Fatalf("next-day kid = %q, want UTC date 2026-09-30", nextDay)
 	}
 }
 
