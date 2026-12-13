@@ -18,7 +18,7 @@ The solution has a README for its developers and evaluators, a development guide
 
 ## Toolchain
 
-- **AsciiDoc, set by aldvs** (decided Dec 12, replacing pandoc, LaTeX and Eisvogel of Oct 5): [aldvs](https://github.com/dihedron/aldvs) turns AsciiDoc into PDF on its own, Mermaid diagrams included, with no container, LaTeX or browser. It is pinned by version in `docs/build.sh`, which refuses another version; developers and CI install its signed `.deb` (CI checks the release's signed checksums against aldvs's packaging key fingerprint). The look is aldvs's **default theme** until a project theme is designed (open items): a title page with the logo, the document's title, version and date; a colophon; a table of contents; numbered chapters; running heads and feet; code listings with highlighting.
+- **AsciiDoc, set by aldvs** (decided Dec 12, replacing pandoc, LaTeX and Eisvogel of Oct 5): [aldvs](https://github.com/dihedron/aldvs) turns AsciiDoc into PDF on its own, Mermaid diagrams included, with no container, LaTeX or browser. It is pinned by version in `docs/build.sh`, which refuses another version; developers and CI install its signed `.deb` (CI checks the release's signed checksums against aldvs's packaging key fingerprint). The look is the **project theme**, an aldvs theme pack in `docs/common/theme/` (decisions of Dec 13, `DESIGN.md`): a title page with the logo, the document's title, version and date; a colophon; a table of contents; numbered chapters; running heads and feet; code listings with highlighting.
 - **Sources** in AsciiDoc, one directory per document with a master file that includes one file per chapter, numbered so that their order is the file order:
 
   ```text
@@ -119,7 +119,8 @@ Every chapter below is required; the outlines fix the scope, not the wording. Th
 
 - **Table formatting** (raised in review, Oct 5): the tables of the documents are misformatted and must be revised, Architecture and Design's first (the threat register, the components and boundaries tables) and the Operator's Guide's once written. Deferred by the project owner, to be taken up after D4. The likely general fix: let LaTeX break inline code at `_`, `.` and `/` within table cells (a Lua filter), since identifiers wider than their column are what overflows; then revisit each table's proportions, and consider landscape pages for the widest (the Operator's Guide's `/attest` responses).
 
-- **A project theme** (Dec 12): the documents use aldvs's default theme until one is designed, with the impeccable design skill; it will be an aldvs theme pack, extending the default one, kept in `docs/common/theme/`.
+- **The theme's neatlines on landscape pages**: the head and foot neatlines are SVG pictures 166 mm wide (the portrait text width); aldvs scales a rule picture by its height, so on a landscape page they stop short of the text width. No document has a landscape page yet. Fix in aldvs (a rule picture stretched to the rule's width) or with a plain rule if it matters.
+- **Moving the theme**: the pack moves to a separate themes repository once aldvs fetches remote themes; `docs/build.sh` then names it by version instead of packing `docs/common/theme/`.
 - **Table formatting**, above: aldvs breaks a long identifier where it would overflow, which takes care of most of it; the proportions of each table and landscape pages for the widest are still to review with the PDFs.
 
 ## Decisions (Oct 5)
@@ -134,3 +135,7 @@ Every chapter below is required; the outlines fix the scope, not the wording. Th
 
 1. **AsciiDoc set by aldvs** replaces pandoc, LaTeX and Eisvogel (decision 1 of Oct 5), from the next release; the Markdown sources are converted, not kept.
 2. **aldvs's default theme** until a project theme is designed.
+
+## Decisions (Dec 13)
+
+1. **The project theme**, designed with the impeccable skill, replaces aldvs's default theme (decision 2 of Dec 12): each manual is a sheet of a survey map series. `docs/build.sh` packs `docs/common/theme/` into `build/theme/` and sets the documents with it. Fonts are SIL OFL (Barlow Semi Condensed, Source Serif 4, Source Code Pro), shipped in the pack with their licences and checksums. The design and its reasoning are in `DESIGN.md`.

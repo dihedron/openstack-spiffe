@@ -2,7 +2,8 @@
 # Builds the release documents (see .specs/openstack-spire-docs.md) into
 # build/docs/ (not dist/, which goreleaser cleans): each document's AsciiDoc
 # master, docs/NAME/NAME.adoc, to PDF with aldvs, Mermaid diagrams included,
-# in aldvs's default theme.
+# in the project theme, docs/common/theme/ (an aldvs theme pack, packed into
+# build/theme/ at each build).
 #
 #   docs/build.sh                  # every document
 #   docs/build.sh setup-guide      # one document
@@ -47,6 +48,12 @@ out=build/docs
 rm -rf "$out"
 mkdir -p "$out"
 
+# the theme pack: the zip aldvs looks up by name in --theme-dir
+themes=build/theme
+rm -rf "$themes"
+mkdir -p "$themes"
+aldvs theme pack --output-dir "$themes" docs/common/theme >/dev/null || die "cannot pack the theme"
+
 for d in "${documents[@]}"; do
 	pdf="$out/openstack-spiffe-${FILE_NAMES[$d]}-$version.pdf"
 	echo "docs: $pdf"
@@ -54,6 +61,7 @@ for d in "${documents[@]}"; do
 	# diagrams in docs/common/
 	# a warning (an overfull line, a missing picture) fails the build
 	report="$(aldvs document compile --progress=never --format pdf --allow-parents 2 \
+		--theme openstack-spiffe --theme-dir "$themes" \
 		--attribute revnumber="$version" --attribute revdate="$date" \
 		--output "$pdf" "docs/$d/$d.adoc" 2>&1)" || die "$d: $report"
 	if grep -E ': (warning|error):' <<<"$report" >&2; then

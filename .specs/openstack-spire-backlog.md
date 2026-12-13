@@ -5,19 +5,19 @@ Work agreed for later, with what is known so far. An item here is not a specific
 | No. | Item | Recorded | Status |
 | :-- | :------------------------------------ | :--------- | :---------------- |
 | 1 | More control-plane attributes as selectors, from Nova, Glance, Cinder, Keystone and Neutron, each with its trust class | 2026-12-12 | Not started; see §1 |
-| 2 | A project theme for the documents, designed with the impeccable skill, as an aldvs theme pack | 2026-12-12 | Not started; the documents use aldvs's default theme until then (`.specs/openstack-spire-docs.md`, open items) |
+| 2 | A project theme for the documents, designed with the impeccable skill, as an aldvs theme pack | 2026-12-12 | Done: theme pack `openstack-spiffe` in `docs/common/theme/`, used by `docs/build.sh`; moves to a separate themes repository once aldvs fetches remote themes (`DESIGN.md`, `.specs/openstack-spire-docs.md`) |
 | 3 | Fix multi-block PEM certificate decoding in `checkKeyPair` (`internal/issuer/config/files.go`) | 2026-12-13 | Done in PR #19 (`.specs/openstack-spire-audit-must-fix.md`) |
 | 4 | Decouple server plugin unknown-`kid` JWKS refetch from the first caller's request context (`internal/plugin/server/openstackiid/keys.go`) | 2026-12-13 | Done in PR #19 (`.specs/openstack-spire-audit-must-fix.md`) |
 | 5 | Reject invalid UTF-8 and Unicode format (`Cf`) characters in `iid.ValidateHostname` (`pkg/iid/iid.go`) | 2026-12-13 | Done in PR #19 (`.specs/openstack-spire-audit-must-fix.md`) |
 | 6 | Export `Plugin.Close()` and call it on shutdown in `cmd/openstack-server-plugin/main.go` so queued syslog audit records drain | 2026-12-13 | Done in PR #19 (`.specs/openstack-spire-audit-must-fix.md`) |
 | 7 | Guard `pprof.StartCPUProfile` when profile file creation fails, and create agent plugin log/profile files with mode `0600` (`cmd/*/init.go`) | 2026-12-13 | Done in PR #19 (`.specs/openstack-spire-audit-must-fix.md`) |
-| 8 | Use random `crypto/rand` suffix for ephemeral `kid`s so fast restarts or backward clock steps cannot collide (`internal/issuer/keystore/ephemeral.go`) | 2026-12-13 | Implemented on `fix/audit-remaining`, pending review (`.specs/openstack-spire-audit-remaining.md`) |
+| 8 | Use random `crypto/rand` suffix for ephemeral `kid`s so fast restarts or backward clock steps cannot collide (`internal/issuer/keystore/ephemeral.go`) | 2026-12-13 | Done in PR #20 (`.specs/openstack-spire-audit-remaining.md`) |
 | 9 | Fix `--help` exit code, `LOG_LEVEL=off` early return, and `defer cleanup()` placement in both SPIRE plugin binaries (`cmd/openstack-{agent,server}-plugin`) | 2026-12-13 | Done in PR #19 (`.specs/openstack-spire-audit-must-fix.md`) |
-| 10 | Avoid `time.Duration` integer overflow in server plugin token lifetime check (`internal/plugin/server/openstackiid/verify.go`) | 2026-12-13 | Implemented on `fix/audit-remaining`, pending review (`.specs/openstack-spire-audit-remaining.md`) |
-| 11 | Validate `tags.allowlist` entries with `iid.ValidateTagKey` in `config check` (`internal/issuer/config/signer.go`) | 2026-12-13 | Implemented on `fix/audit-remaining`, pending review (`.specs/openstack-spire-audit-remaining.md`) |
+| 10 | Avoid `time.Duration` integer overflow in server plugin token lifetime check (`internal/plugin/server/openstackiid/verify.go`) | 2026-12-13 | Done in PR #20 (`.specs/openstack-spire-audit-remaining.md`) |
+| 11 | Validate `tags.allowlist` entries with `iid.ValidateTagKey` in `config check` (`internal/issuer/config/signer.go`) | 2026-12-13 | Done in PR #20 (`.specs/openstack-spire-audit-remaining.md`) |
 | 12 | Consolidate the three copy-pasted `cmd/*/init.go` files into one shared tested bootstrap helper (and fix `.env` error logging) | 2026-12-13 | Done in PR #19 (`.specs/openstack-spire-audit-must-fix.md`) |
-| 13 | Make `metadata.PrintFull` write to its `io.Writer` parameter and remove the duplicate `Git Time` line (`pkg/metadata/metadata.go`) | 2026-12-13 | Implemented on `fix/audit-remaining`, pending review (`.specs/openstack-spire-audit-remaining.md`) |
-| 14 | Remove the unimplemented `vault_transit` / `vault_proxy_endpoint` config stub until a Vault keystore is implemented (`internal/issuer/config/signer.go`) | 2026-12-13 | Implemented on `fix/audit-remaining`, pending review (`.specs/openstack-spire-audit-remaining.md`) |
+| 13 | Make `metadata.PrintFull` write to its `io.Writer` parameter and remove the duplicate `Git Time` line (`pkg/metadata/metadata.go`) | 2026-12-13 | Done in PR #20 (`.specs/openstack-spire-audit-remaining.md`) |
+| 14 | Remove the unimplemented `vault_transit` / `vault_proxy_endpoint` config stub until a Vault keystore is implemented (`internal/issuer/config/signer.go`) | 2026-12-13 | Done in PR #20 (`.specs/openstack-spire-audit-remaining.md`) |
 
 ## 1. More control-plane attributes as selectors
 
