@@ -172,8 +172,6 @@ func TestCheckSignerCustomClaimPath(t *testing.T) {
 func TestCheckSignerWarnings(t *testing.T) {
 	doc := `tls_cert_path: /tls.crt
 tls_key_path: /tls.key
-key_store:
-  vault_proxy_endpoint: https://vault.internal:8200
 rate_limit_per_instance: "1/s"
 keystone:
   allowed_users: [3f2a9c1e5b7d4a8e9f0c1b2a3d4e5f60]
@@ -187,9 +185,8 @@ nova_lookup:
 	want := []findingKey{
 		{0, "replica_id", SeverityWarning, KindRisky},
 		{0, "tags.allowlist", SeverityWarning, KindRisky},
-		{4, "key_store.vault_proxy_endpoint", SeverityWarning, KindRisky},
-		{5, "rate_limit_per_instance", SeverityWarning, KindRisky},
-		{9, "nova_lookup.enabled", SeverityWarning, KindRisky},
+		{3, "rate_limit_per_instance", SeverityWarning, KindRisky},
+		{7, "nova_lookup.enabled", SeverityWarning, KindRisky},
 		{0, "audit.syslog.enabled", SeverityWarning, KindRisky},
 		{0, "attest", SeverityWarning, KindRisky},
 	}

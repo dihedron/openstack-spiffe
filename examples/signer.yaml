@@ -14,7 +14,6 @@ tls_min_version: "1.3"
 replica_id: "signer-a"
 
 key_store:
-  # "vault_transit" is not supported yet
   backend: "ephemeral_memory"
   algorithm: "RS256"                                     # or "ES256"
   rotation_interval: "24h"                               # at least 5m

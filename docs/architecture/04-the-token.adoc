@@ -8,11 +8,11 @@ The token is a JSON Web Token (JWT), signed with the issuer replica's key (JWS c
 |===
 |Field |Value
 |`alg` |`RS256` (RSA 2048) or `ES256` (ECDSA P-256), the replica's key algorithm
-|`kid` |The signing key's ID: `+<YYYY-MM-DD>-<replica_id>-key-<n>+`, such as `2026-09-29-signer-a-key-52331`
+|`kid` |The signing key's ID: `+<YYYY-MM-DD>-<replica_id>-key-<n>+`, such as `2026-09-29-signer-a-key-1844674407370955161`
 |`typ` |`JWT`
 |===
 
-The key ID tells which replica signed the token, and when the key was created. It is unique across replicas and across restarts of a replica: the date and the seconds since midnight (`n`) never repeat within a replica.
+The key ID tells which replica signed the token, and the UTC date the key was created. It is unique across replicas and across restarts of a replica: each key gets a random positive integer (`n`) from `crypto/rand`.
 
 === Claims
 

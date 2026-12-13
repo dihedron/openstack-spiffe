@@ -12,6 +12,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -249,6 +250,14 @@ func TestVerifyRejects(t *testing.T) {
 			return sign(t, es, nil, with(valid, map[string]any{"iat": iat + 120, "nbf": iat + 120, "exp": iat + 120 + ttl}))
 		}, ErrInvalidToken},
 		{"lifetime over TTL", func() string { return sign(t, es, nil, with(valid, map[string]any{"exp": iat + ttl + 1})) }, ErrInvalidToken},
+		{"lifetime overflows time.Duration", func() string {
+			// 1<<34 seconds (~544 years) overflows time.Duration(exp-iat)*time.Second to negative.
+			return sign(t, es, nil, with(valid, map[string]any{"exp": iat + int64(1<<34)}))
+		}, ErrInvalidToken},
+		{"lifetime overflows int64 subtraction", func() string {
+			// Negative iat with positive exp overflows signed int64(exp - iat) to negative.
+			return sign(t, es, nil, with(valid, map[string]any{"iat": int64(math.MinInt64), "nbf": int64(math.MinInt64), "exp": testNow.Unix() + 100}))
+		}, ErrInvalidToken},
 		{"nbf after iat", func() string { return sign(t, es, nil, with(valid, map[string]any{"nbf": iat + 1})) }, ErrInvalidToken},
 		{"exp not after iat", func() string { return sign(t, es, nil, with(valid, map[string]any{"exp": iat})) }, ErrInvalidToken},
 		{"sub differs from instance_id", func() string {

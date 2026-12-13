@@ -29,7 +29,7 @@ The signer replica's configuration, `/etc/openstack-spire-issuer/signer.yaml`. T
 ==== Signing keys
 
 `key_store.backend`::
-  _`ephemeral_memory`, default `ephemeral_memory`._ Where the signing keys live. With `ephemeral_memory`, each replica generates its keys in memory, never writes them anywhere, and loses them when it stops: a restart replaces the replica's key, which is also the remedy for a suspected key compromise. `vault_transit` (keys held by HashiCorp Vault) is planned and refused for now.
+  _`ephemeral_memory`, default `ephemeral_memory`._ Where the signing keys live. With `ephemeral_memory`, each replica generates its keys in memory, never writes them anywhere, and loses them when it stops: a restart replaces the replica's key, which is also the remedy for a suspected key compromise.
 `key_store.algorithm`::
   _`RS256` or `ES256`, default `RS256`._ The signature algorithm of the replica's keys: RSA 2048 or ECDSA P-256. Both are equally secure for this purpose. ES256 keys and signatures are smaller and faster to generate. Replicas may use different algorithms: the plugin accepts both.
 `key_store.rotation_interval`::
@@ -38,8 +38,6 @@ The signer replica's configuration, `/etc/openstack-spire-issuer/signer.yaml`. T
   _Duration, default `2m`, positive and shorter than `rotation_interval`._ How long each new key is published before the replica signs with it, so that every consumer knows a key before it meets a token signed with it. It must exceed the time a new key takes to reach SPIRE Server: `peers.poll_interval` + `peers.fetch_timeout` + `peers.cache_max_age` with peers, and the aggregator's `poll_interval` + `fetch_timeout` + `cache_max_age` with aggregators. The check verifies the first, and the second when given the aggregator's file. After a start, the replica reports not ready for this long, until its first key may be used.
 `key_store.lock_memory`::
   _Boolean, default `true`._ Locks the replica's memory into RAM, so that no page holding a key, or a signature's temporary values, is ever written to swap (`I-4`). It needs an unlimited locked-memory limit, which the packaged unit sets (`LimitMEMLOCK=infinity`): the replica refuses to start when locking fails. Set `false` only on hosts that cannot raise the limit, and disable or encrypt swap there: the check warns. The replica also marks itself non-dumpable whatever this setting says, which keeps its memory out of core dumps and away from other processes of the same user.
-`key_store.vault_proxy_endpoint`::
-  _URL._ Reserved for the planned `vault_transit` backend; ignored, with a warning, by `ephemeral_memory`.
 
 ==== Tokens and limits
 
@@ -73,7 +71,7 @@ The signer replica's configuration, `/etc/openstack-spire-issuer/signer.yaml`. T
 `custom_claims`::
   _Map of strings, default: empty._ Static claims added to every token, such as the region. They must not use a reserved claim name, and their JSON form must not exceed 2048 bytes: the check refuses both. They do not become selectors in SPIRE: they describe the issuer's deployment, not the instance.
 `tags.allowlist`::
-  _List of metadata keys, default: empty (every string entry)._ The instance metadata entries copied into the token's `tags` claim, which become `+openstack_iid:tag:<key>:<value>+` selectors. Any member of the instance's project sets metadata (`T-3`), so tags mean "a project member said so": list only the keys your registration entries rely on. Entries that are not strings, or whose key or value is malformed, are always dropped, and the tags never exceed 1024 bytes. The check warns when the list is empty. SPIRE Server's operator can also restrict tags, with the server plugin's `allowed_tag_keys`.
+  _List of metadata keys, default: empty (every string entry)._ The instance metadata entries copied into the token's `tags` claim, which become `+openstack_iid:tag:<key>:<value>+` selectors. Any member of the instance's project sets metadata (`T-3`), so tags mean "a project member said so": list only the keys your registration entries rely on. Each entry must be a valid tag key (non-empty, valid UTF-8, no `:`, no control or format characters). Entries that are not strings, or whose key or value is malformed, are always dropped, and the tags never exceed 1024 bytes. The check warns when the list is empty. SPIRE Server's operator can also restrict tags, with the server plugin's `allowed_tag_keys`.
 `enrich`::
   _List of `availability_zone`, `flavor`, `user_id`, `project_name`, `domain_id`; default: empty._ Optional claims the issuer looks up and adds to every token, which become selectors. The first three come from the Nova server record, and need `nova_lookup.enabled`; the last two come from Keystone. A token is never issued without an enabled claim: if a lookup fails, or a value is missing or malformed, the request is refused with `503`, and Nova retries at the instance's next metadata read. `project_name` is chosen by the project's administrators: prefer `project_id` in registration entries.
 
