@@ -155,17 +155,9 @@ func verifySignature(key keystore.PublicKey, input string, signature []byte) err
 	return fmt.Errorf("%w: key %q (%s, %T) cannot verify tokens", ErrInvalidToken, key.ID, key.Algorithm, key.Key)
 }
 
-// checkClaims applies the claim rules of the shared contract.
-func checkClaims(c iid.Claims, now time.Time, skew time.Duration) error {
-	switch {
-	case c.Issuer != iid.Issuer:
-		return fmt.Errorf("%w: issuer %q, want %q", ErrInvalidToken, c.Issuer, iid.Issuer)
-	case c.Audience != iid.Audience:
-		return fmt.Errorf("%w: audience %q, want %q", ErrInvalidToken, c.Audience, iid.Audience)
-	case c.ID == "":
-		return fmt.Errorf("%w: no jti", ErrInvalidToken)
-	}
-
+// checkTimes checks the token's nbf, iat and exp, first against each other
+// and the maximum lifetime, then against this server's clock.
+func checkTimes(c iid.Claims, now time.Time, skew time.Duration) error {
 	// the lifetime is checked on the token's own values, without tolerance
 	if c.NotBefore > c.IssuedAt || c.IssuedAt >= c.Expiry {
 		return fmt.Errorf("%w: inconsistent times (nbf %d, iat %d, exp %d)", ErrInvalidToken, c.NotBefore, c.IssuedAt, c.Expiry)
@@ -185,6 +177,23 @@ func checkClaims(c iid.Claims, now time.Time, skew time.Duration) error {
 	}
 	if !time.Unix(c.Expiry, 0).After(now.Add(-skew)) {
 		return fmt.Errorf("%w: expired (exp %d)", ErrInvalidToken, c.Expiry)
+	}
+	return nil
+}
+
+// checkClaims applies the claim rules of the shared contract.
+func checkClaims(c iid.Claims, now time.Time, skew time.Duration) error {
+	switch {
+	case c.Issuer != iid.Issuer:
+		return fmt.Errorf("%w: issuer %q, want %q", ErrInvalidToken, c.Issuer, iid.Issuer)
+	case c.Audience != iid.Audience:
+		return fmt.Errorf("%w: audience %q, want %q", ErrInvalidToken, c.Audience, iid.Audience)
+	case c.ID == "":
+		return fmt.Errorf("%w: no jti", ErrInvalidToken)
+	}
+
+	if err := checkTimes(c, now, skew); err != nil {
+		return err
 	}
 
 	if c.Subject != c.InstanceID {

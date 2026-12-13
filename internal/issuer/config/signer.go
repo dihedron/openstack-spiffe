@@ -332,10 +332,10 @@ func (s *Signer) validate(r *Result[Signer]) {
 	}
 
 	if s.KeyStore.Backend != BackendEphemeralMemory {
-		r.errorf(KindRuleViolation, "key_store.backend", "%q is not one of %v", s.KeyStore.Backend, []string{BackendEphemeralMemory})
+		r.errorf(KindRuleViolation, "key_store.backend", notOneOf, s.KeyStore.Backend, []string{BackendEphemeralMemory})
 	}
 	if !slices.Contains(signingAlgorithms, s.KeyStore.Algorithm) {
-		r.errorf(KindRuleViolation, "key_store.algorithm", "%q is not one of %v", s.KeyStore.Algorithm, signingAlgorithms)
+		r.errorf(KindRuleViolation, "key_store.algorithm", notOneOf, s.KeyStore.Algorithm, signingAlgorithms)
 	}
 	if s.KeyStore.RotationInterval < minRotationInterval {
 		r.errorf(KindRuleViolation, "key_store.rotation_interval", "%v must be at least %v", s.KeyStore.RotationInterval, minRotationInterval)
@@ -404,7 +404,7 @@ func (s *Signer) validate(r *Result[Signer]) {
 	}
 	for i, status := range s.NovaLookup.AllowedStatuses {
 		if !slices.Contains(novaStatusesAllowable, status) {
-			r.errorf(KindRuleViolation, fmt.Sprintf("nova_lookup.allowed_statuses[%d]", i), "%q is not one of %v", status, novaStatusesAllowable)
+			r.errorf(KindRuleViolation, fmt.Sprintf("nova_lookup.allowed_statuses[%d]", i), notOneOf, status, novaStatusesAllowable)
 		}
 	}
 
@@ -429,7 +429,7 @@ func (s *Signer) validate(r *Result[Signer]) {
 	for i, claim := range s.Enrich {
 		path := fmt.Sprintf("enrich[%d]", i)
 		if !slices.Contains(iid.EnrichmentClaims(), claim) {
-			r.errorf(KindRuleViolation, path, "%q is not one of %v", claim, iid.EnrichmentClaims())
+			r.errorf(KindRuleViolation, path, notOneOf, claim, iid.EnrichmentClaims())
 		} else if slices.Contains(serverEnrichments, claim) && !s.NovaLookup.Enabled {
 			r.errorf(KindRuleViolation, path, "%q requires nova_lookup.enabled", claim)
 		}

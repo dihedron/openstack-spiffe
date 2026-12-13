@@ -176,6 +176,9 @@ func (r *Result[T]) add(f Finding) {
 	r.Findings = append(r.Findings, f)
 }
 
+// notOneOf is the message for a value outside its allowed set.
+const notOneOf = "%q is not one of %v"
+
 // errorf records an error finding about the key at path.
 func (r *Result[T]) errorf(kind Kind, path, format string, args ...any) {
 	r.add(Finding{Path: path, Severity: SeverityError, Kind: kind, Message: fmt.Sprintf(format, args...)})

@@ -151,7 +151,7 @@ func IsLoopback(listenAddr string) bool {
 // listen address, which the metrics listener must not take.
 func checkMetrics[T any](r *Result[T], m Metrics, serviceAddr string) {
 	if !slices.Contains(metricsExporters, m.Exporter) {
-		r.errorf(KindRuleViolation, "metrics.exporter", "%q is not one of %v", m.Exporter, metricsExporters)
+		r.errorf(KindRuleViolation, "metrics.exporter", notOneOf, m.Exporter, metricsExporters)
 	}
 	if m.MaxProjects < 1 {
 		r.errorf(KindRuleViolation, "metrics.max_projects", "%d must be at least 1", m.MaxProjects)
@@ -180,7 +180,7 @@ func checkMetrics[T any](r *Result[T], m Metrics, serviceAddr string) {
 
 	o := m.OTLP
 	if !slices.Contains(otlpProtocols, o.Protocol) {
-		r.errorf(KindRuleViolation, "metrics.otlp.protocol", "%q is not one of %v", o.Protocol, otlpProtocols)
+		r.errorf(KindRuleViolation, "metrics.otlp.protocol", notOneOf, o.Protocol, otlpProtocols)
 	}
 	if o.Endpoint == "" {
 		if m.Exporter == ExporterOTLP {
